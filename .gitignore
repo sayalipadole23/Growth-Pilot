@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment & Secrets
+.env
+server/.env
+client/.env
+*.local
+
+# Build outputs
+client/dist/
+dist/
+
+# Runtime & Upload directories
+server/.mongodb-data/
+server/tmp_uploads/
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
