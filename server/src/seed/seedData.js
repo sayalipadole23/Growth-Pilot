@@ -1,227 +1,325 @@
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
 import { connectDB } from '../config/db.js';
 import User from '../models/User.js';
+import Role from '../models/Role.js';
 import Project from '../models/Project.js';
+import ProjectMember from '../models/ProjectMember.js';
 import Folder from '../models/Folder.js';
 import Client from '../models/Client.js';
 import ClientRequirement from '../models/ClientRequirement.js';
+import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
-import ActivityLog from '../models/ActivityLog.js';
+import MonthlyRecord from '../models/MonthlyRecord.js';
+import AuditLog from '../models/AuditLog.js';
+import ApiConfiguration from '../models/ApiConfiguration.js';
+import { ensureWorkspaceDefaults } from '../services/workspaceBootstrap.js';
+import { encryptSecret, maskApiKey } from '../utils/crypto.js';
 
 export async function seedDatabase() {
-  const existingAdmin = await User.findOne({ email: 'admin@workspaceai.com' });
+  const existingAdmin = await User.findOne({ email: 'admin@growthpilot.io' });
   if (existingAdmin) {
-    console.log('Seed data already exists. Skipping duplicate creation.');
+    await ensureWorkspaceDefaults(existingAdmin._id);
     return;
   }
 
+  await ensureWorkspaceDefaults(null);
+  const adminRole = await Role.findOne({ name: 'ADMIN' });
+  const userRole = await Role.findOne({ name: 'USER' });
+
   const admin = await User.create({
-    name: 'Sarah Jenkins',
-    email: 'admin@workspaceai.com',
-    password: 'Admin@123',
-    role: 'admin',
-    department: 'Operations',
-  });
-
-  const alex = await User.create({
-    name: 'Alex Rivera',
-    email: 'alex@workspaceai.com',
-    password: 'User@123',
-    role: 'user',
-    department: 'Video & Content',
-  });
-
-  const priya = await User.create({
+    userCode: 'USR-101',
     name: 'Priya Nair',
-    email: 'priya@workspaceai.com',
+    email: 'admin@growthpilot.io',
+    password: 'Admin@123',
+    role: 'ADMIN',
+    roleRef: adminRole?._id,
+    department: 'Platform Operations',
+    jobTitle: 'Workspace Administrator',
+  });
+
+  const rahul = await User.create({
+    userCode: 'USR-102',
+    name: 'Rahul Sharma',
+    email: 'rahul@growthpilot.io',
     password: 'User@123',
-    role: 'user',
-    department: 'Brand Strategy',
+    role: 'USER',
+    roleRef: userRole?._id,
+    department: 'Full-Stack Engineering',
+    jobTitle: 'Senior MERN Developer',
   });
 
-  // Sample Clients
-  const clientA = await Client.create({
-    companyName: 'Lumina Skincare',
-    contactPerson: 'Maya Lin',
-    email: 'maya@luminaskincare.com',
-    phone: '+1 415 555 0142',
-    website: 'https://luminaskincare.example.com',
-    businessCategory: 'D2C Beauty & Wellness',
-    projectType: 'Social Media & Reels Campaign',
-    budget: '$12,000',
-    deadline: new Date('2026-12-28'),
-    referenceLinks: ['https://instagram.com/luminaskincare'],
-    additionalNotes: 'Focus on clean ingredient storytelling and short-form video hooks.',
-    status: 'Active',
+  const ananya = await User.create({
+    userCode: 'USR-103',
+    name: 'Ananya Verma',
+    email: 'ananya@growthpilot.io',
+    password: 'User@123',
+    role: 'USER',
+    roleRef: userRole?._id,
+    department: 'UI/UX & Product',
+    jobTitle: 'Product Designer',
+  });
+
+  await ensureWorkspaceDefaults(admin._id);
+
+  const now = new Date();
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 18);
+
+  // Sample Client
+  const client = await Client.create({
+    clientCode: 'CLT-1001',
+    clientName: 'Vikram Mehta',
+    companyName: 'Apex Dynamics',
+    email: 'vikram@apexdynamics.io',
+    phoneNumber: '+1 (415) 890-2211',
+    website: 'https://apexdynamics.io',
+    projectName: 'Enterprise Analytics Suite',
+    projectDescription: 'Executive KPI dashboards, automated monthly reports, and secure document sharing.',
+    projectCategory: 'SaaS Platform',
+    budget: 38000,
+    expectedDeadline: nextMonth,
+    requiredTechnologies: ['React', 'Bootstrap 5', 'Node.js', 'MongoDB', 'Gemini API'],
+    status: 'In Progress',
     progress: 65,
-    assignedTo: alex._id,
+    assignedUsers: [rahul._id, ananya._id],
     createdBy: admin._id,
-    onboardedYear: 2026,
-    onboardedMonth: 'November',
+    workDate: now,
+    history: [
+      { action: 'Client onboarded into GROWTHPILOT', actorName: admin.name },
+      { action: 'Assigned Rahul Sharma & Ananya Verma', actorName: admin.name },
+    ],
   });
 
-  const rootFolderA = await Folder.create({
-    name: clientA.companyName,
-    scope: 'clients',
-    path: `Clients/${clientA.companyName}`,
-    client: clientA._id,
-    createdBy: admin._id,
+  const clientRootFolder = await Folder.create({
+    name: `${client.companyName} - ${client.projectName}`,
+    section: 'Client Workspace',
+    parent: null,
+    client: client._id,
+    owner: admin._id,
+    assignedUsers: [rahul._id, ananya._id],
   });
-  clientA.rootFolder = rootFolderA._id;
-  await clientA.save();
 
-  for (const sub of [
-    'Client Details',
-    'Requirements',
-    'Reference Files',
-    'Project Files',
-    'Final Deliverables',
-    'Feedback',
-  ]) {
-    await Folder.create({
-      name: sub,
-      scope: 'clients',
-      path: `Clients/${clientA.companyName}/${sub}`,
-      parentFolder: rootFolderA._id,
-      client: clientA._id,
-      createdBy: admin._id,
-    });
-  }
+  await Folder.insertMany(
+    ['Requirements', 'Reference Files', 'Deliverables'].map((name) => ({
+      name,
+      section: 'Client Workspace',
+      parent: clientRootFolder._id,
+      client: client._id,
+      owner: admin._id,
+      assignedUsers: [rahul._id, ananya._id],
+    }))
+  );
 
-  await ClientRequirement.create([
+  // Sample Projects
+  const p1 = await Project.create({
+    name: 'Enterprise Analytics Suite',
+    description: 'Client analytics dashboard & secure workspace module.',
+    status: 'In Progress',
+    progress: 65,
+    priority: 'High',
+    visibility: 'client',
+    owner: admin._id,
+    client: client._id,
+    deadline: nextMonth,
+    workDate: now,
+  });
+
+  const p1Folder = await Folder.create({
+    name: p1.name,
+    section: 'My Projects',
+    parent: null,
+    project: p1._id,
+    owner: admin._id,
+    assignedUsers: [rahul._id, ananya._id],
+  });
+  await Folder.insertMany(
+    ['Source Code', 'Documentation', 'Screenshots', 'Reports'].map((name) => ({
+      name,
+      section: 'My Projects',
+      parent: p1Folder._id,
+      project: p1._id,
+      owner: admin._id,
+      assignedUsers: [rahul._id, ananya._id],
+    }))
+  );
+  p1.rootFolder = p1Folder._id;
+  await p1.save();
+
+  await ProjectMember.insertMany([
+    { project: p1._id, user: admin._id, accessRole: 'OWNER', assignedBy: admin._id },
+    { project: p1._id, user: rahul._id, accessRole: 'EDITOR', assignedBy: admin._id },
+    { project: p1._id, user: ananya._id, accessRole: 'EDITOR', assignedBy: admin._id },
+  ]);
+
+  client.rootFolder = clientRootFolder._id;
+  client.linkedProject = p1._id;
+  await client.save();
+
+  const p2 = await Project.create({
+    name: 'GROWTHPILOT Security Audit Hardening',
+    description: 'Personal engineering checklist for JWT cookie rotation and audit exports.',
+    status: 'Completed',
+    progress: 100,
+    priority: 'High',
+    visibility: 'personal',
+    owner: rahul._id,
+    deadline: now,
+    workDate: now,
+    completedAt: now,
+  });
+
+  const p2Folder = await Folder.create({
+    name: p2.name,
+    section: 'My Projects',
+    parent: null,
+    project: p2._id,
+    owner: rahul._id,
+  });
+  await Folder.insertMany(
+    ['Source Code', 'Documentation', 'Screenshots', 'Reports'].map((name) => ({
+      name,
+      section: 'My Projects',
+      parent: p2Folder._id,
+      project: p2._id,
+      owner: rahul._id,
+    }))
+  );
+  p2.rootFolder = p2Folder._id;
+  await p2.save();
+  await ProjectMember.create({ project: p2._id, user: rahul._id, accessRole: 'OWNER', assignedBy: rahul._id });
+
+  // Client Requirements
+  await ClientRequirement.insertMany([
     {
-      client: clientA._id,
-      title: '12 Instagram Reels for Vitamin C Serum launch',
-      description: 'Vertical 9:16 cuts with hook captions',
+      client: client._id,
+      title: 'Role-Based Admin & User Dashboards',
+      description: 'Separate KPI cards, charts, and restricted route permissions.',
       priority: 'High',
-      status: 'In Progress',
-      assignedTo: alex._id,
+      status: 'Completed',
+      assignedTo: rahul._id,
       createdBy: admin._id,
     },
     {
-      client: clientA._id,
-      title: 'SEO Keyword Matrix for Holiday Gift Sets',
-      description: 'Primary and long-tail keywords for YouTube & blog',
+      client: client._id,
+      title: 'Monthly CSV & Activity Reporting',
+      description: 'Filterable monthly activity exports and calendar schedule view.',
       priority: 'Medium',
-      status: 'Pending',
-      assignedTo: priya._id,
+      status: 'In Progress',
+      assignedTo: ananya._id,
       createdBy: admin._id,
     },
   ]);
 
-  // Sample Projects across 2026
-  const sampleProjects = [
+  // Tasks & Monthly Records
+  await Task.insertMany([
     {
-      name: 'Lumina Holiday Reels Series',
-      description: 'Short-form video launch suite for Q4.',
-      category: 'Video Production',
-      creationDate: new Date('2026-12-05'),
-      year: 2026,
-      month: 'December',
-      assignedTo: alex._id,
+      title: 'Finalize API Failover Test Suite',
+      description: 'Verify priority switching on simulated 429 quota response.',
+      project: p1._id,
+      client: client._id,
+      assignedTo: rahul._id,
       createdBy: admin._id,
-      client: clientA._id,
       status: 'In Progress',
+      priority: 'High',
+      workDate: now,
+      dueDate: nextMonth,
     },
     {
-      name: '2026 Brand Identity Refresh',
-      description: 'Typography, color tokens, and social templates.',
-      category: 'Brand Identity',
-      creationDate: new Date('2026-11-12'),
-      year: 2026,
-      month: 'November',
-      assignedTo: priya._id,
+      title: 'Review Client Onboarding Deliverables',
+      description: 'Prepare final wireframes for Apex Dynamics sign-off.',
+      project: p1._id,
+      client: client._id,
+      assignedTo: ananya._id,
       createdBy: admin._id,
-      status: 'Completed',
-      completedAt: new Date('2026-11-28'),
-    },
-    {
-      name: 'Q3 SEO Content Sprint',
-      description: 'Keyword optimization and YouTube Shorts scripts.',
-      category: 'SEO & Content',
-      creationDate: new Date('2026-09-14'),
-      year: 2026,
-      month: 'September',
-      assignedTo: alex._id,
-      createdBy: admin._id,
-      status: 'Completed',
-      completedAt: new Date('2026-09-30'),
-    },
-    {
-      name: 'Creator Partnership Deck',
-      description: 'Pitch deck and campaign deliverables outline.',
-      category: 'Social Media Campaign',
-      creationDate: new Date('2026-12-10'),
-      year: 2026,
-      month: 'December',
-      assignedTo: alex._id,
-      createdBy: alex._id,
       status: 'Pending',
+      priority: 'Medium',
+      workDate: now,
+      dueDate: nextMonth,
     },
-  ];
+  ]);
 
-  for (const sp of sampleProjects) {
-    const p = await Project.create(sp);
-    const f = await Folder.create({
-      name: p.name,
-      scope: 'projects',
-      year: p.year,
-      month: p.month,
-      path: `Projects/${p.year}/${p.month}/${p.name}`,
-      project: p._id,
-      createdBy: p.createdBy,
+  await MonthlyRecord.insertMany([
+    {
+      recordType: 'CLIENT_ACTIVITY',
+      title: 'Kickoff Sync with Apex Dynamics',
+      summary: 'Confirmed project scope, budget, and delivery milestones.',
+      workDate: now,
+      project: p1._id,
+      client: client._id,
+      createdBy: admin._id,
+    },
+    {
+      recordType: 'NOTE',
+      title: 'Architecture Review Notes',
+      summary: 'Agreed on AES-256-GCM encryption at rest for API keys.',
+      workDate: now,
+      project: p1._id,
+      createdBy: rahul._id,
+    },
+  ]);
+
+  // Notifications
+  await Notification.insertMany([
+    {
+      recipient: rahul._id,
+      sender: admin._id,
+      type: 'PROJECT_ASSIGNED',
+      title: 'Assigned to Enterprise Analytics Suite',
+      message: 'Priya Nair assigned you as an editor on Apex Dynamics project.',
+      link: '/repository',
+    },
+    {
+      recipient: admin._id,
+      type: 'ANNOUNCEMENT',
+      title: 'GROWTHPILOT Workspace Initialized',
+      message: 'All 17 MongoDB collections, RBAC policies, and audit trails are active.',
+      link: '/admin/security-audit',
+    },
+  ]);
+
+  // Initial Audit Entry
+  await AuditLog.create({
+    logCode: 'LOG-001-INIT',
+    user: admin._id,
+    userCode: admin.userCode,
+    userName: admin.name,
+    userRole: admin.role,
+    category: 'ADMIN_ACTIVITY',
+    activityType: 'WORKSPACE_SEEDED',
+    description: 'Initialized GROWTHPILOT demo workspace, roles, and sample client projects',
+    ipAddress: '127.0.0.1',
+    deviceInfo: 'System Seed',
+    status: 'SUCCESS',
+  });
+
+  // Optional initial Gemini API key from env if user configured GEMINI_API_KEY
+  if (process.env.GEMINI_API_KEY) {
+    const encrypted = encryptSecret(process.env.GEMINI_API_KEY);
+    await ApiConfiguration.create({
+      provider: 'gemini',
+      label: 'Environment Gemini Key',
+      modelName: 'gemini-2.0-flash',
+      encryptedKey: encrypted.encryptedKey,
+      iv: encrypted.iv,
+      authTag: encrypted.authTag,
+      maskedKey: maskApiKey(process.env.GEMINI_API_KEY),
+      priority: 1,
+      isActive: true,
+      status: 'Active',
+      createdBy: admin._id,
     });
-    p.folder = f._id;
-    await p.save();
   }
 
-  await Notification.create([
-    {
-      recipient: alex._id,
-      sender: admin._id,
-      type: 'project_assignment',
-      title: 'Project Assigned: Lumina Holiday Reels Series',
-      message: 'Please upload rough cuts to the December 2026 folder.',
-      link: '/my-projects',
-    },
-    {
-      recipient: alex._id,
-      sender: admin._id,
-      type: 'announcement',
-      title: 'Welcome to WorkSpace AI',
-      message: 'Use the Creative AI Assistant to generate keywords and analyze video hooks.',
-      link: '/ai-assistant',
-    },
-  ]);
-
-  await ActivityLog.create([
-    {
-      user: admin._id,
-      action: 'onboarded client "Lumina Skincare"',
-      entityType: 'client',
-      entityId: clientA._id,
-      year: 2026,
-      month: 'November',
-    },
-    {
-      user: alex._id,
-      action: 'created project "Creator Partnership Deck"',
-      entityType: 'project',
-      year: 2026,
-      month: 'December',
-    },
-  ]);
-
-  console.log('Seed data created successfully.');
+  console.log('Seeded GROWTHPILOT demo data (admin@growthpilot.io / Admin@123, rahul@growthpilot.io / User@123)');
 }
 
-// Run when executed directly from CLI
-if (process.argv[1] && process.argv[1].endsWith('seedData.js')) {
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectRun) {
   connectDB()
-    .then(() => seedDatabase())
+    .then(seedDatabase)
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('Seed failed:', err);
+      console.error(err);
       process.exit(1);
     });
 }

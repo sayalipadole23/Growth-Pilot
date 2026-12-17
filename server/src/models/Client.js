@@ -1,55 +1,61 @@
 import mongoose from 'mongoose';
 
-const communicationSchema = new mongoose.Schema(
+const meetingNoteSchema = new mongoose.Schema(
   {
-    type: { type: String, default: 'Meeting Note' },
-    content: { type: String, required: true },
-    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    createdAt: { type: Date, default: Date.now },
+    title: { type: String, required: true },
+    summary: { type: String, required: true },
+    meetingDate: { type: Date, default: Date.now },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
-  { _id: true }
+  { _id: true, timestamps: true }
 );
 
-const feedbackSchema = new mongoose.Schema(
+const historyEntrySchema = new mongoose.Schema(
   {
-    comment: { type: String, required: true },
-    revisionRequired: { type: Boolean, default: false },
-    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    createdAt: { type: Date, default: Date.now },
+    action: { type: String, required: true },
+    actorName: { type: String, default: 'System' },
+    at: { type: Date, default: Date.now },
   },
   { _id: true }
 );
 
 const clientSchema = new mongoose.Schema(
   {
-    companyName: { type: String, required: true, trim: true },
-    contactPerson: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
-    phone: { type: String, default: '' },
+    clientCode: { type: String, unique: true, index: true },
+    clientName: { type: String, required: true, trim: true },
+    companyName: { type: String, required: true, trim: true, index: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phoneNumber: { type: String, default: '' },
     website: { type: String, default: '' },
-    businessCategory: { type: String, default: '' },
-    projectType: { type: String, default: '' },
-    budget: { type: String, default: '' },
-    deadline: { type: Date, default: null },
-    referenceLinks: [{ type: String }],
-    additionalNotes: { type: String, default: '' },
+    projectName: { type: String, required: true, trim: true },
+    projectDescription: { type: String, default: '' },
+    projectCategory: { type: String, default: 'Web Application' },
+    budget: { type: Number, default: 0 },
+    expectedDeadline: { type: Date, default: null },
+    requiredTechnologies: [{ type: String }],
     status: {
       type: String,
-      enum: ['New', 'Onboarding', 'Active', 'Completed'],
+      enum: ['New', 'Onboarding', 'Requirements Received', 'In Progress', 'Under Review', 'Completed'],
       default: 'New',
+      index: true,
     },
     progress: { type: Number, min: 0, max: 100, default: 0 },
-    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    assignedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }],
+    linkedProject: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', default: null },
+    rootFolder: { type: mongoose.Schema.Types.ObjectId, ref: 'Folder', default: null },
+    meetingNotes: [meetingNoteSchema],
+    history: [historyEntrySchema],
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    rootFolder: { type: mongoose.Schema.Types.ObjectId, ref: 'Folder' },
-    communicationHistory: [communicationSchema],
-    feedbackHistory: [feedbackSchema],
-    onboardedYear: { type: Number },
-    onboardedMonth: { type: String },
+    workDate: { type: Date, default: Date.now },
   },
-  { timestamps: true, collection: 'Clients' }
+  { timestamps: true, collection: 'clients' }
 );
 
-clientSchema.index({ companyName: 'text', contactPerson: 'text', businessCategory: 'text' });
+clientSchema.pre('save', function onSave(next) {
+  if (!this.clientCode) {
+    this.clientCode = `CLT-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  next();
+});
 
 export default mongoose.model('Client', clientSchema);

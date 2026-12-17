@@ -1,66 +1,52 @@
 import express from 'express';
 import Project from '../models/Project.js';
-import Client from '../models/Client.js';
+import ProjectMember from '../models/ProjectMember.js';
 import File from '../models/File.js';
-import AdminUpload from '../models/AdminUpload.js';
 import Folder from '../models/Folder.js';
-import AIGeneratedIdea from '../models/AIGeneratedIdea.js';
-import { authenticate } from '../middleware/auth.js';
+import Client from '../models/Client.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
-router.use(authenticate);
+router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {
-    const q = (req.query.q || '').trim();
-    if (!q) {
-      return res.json({ projects: [], clients: [], files: [], adminUploads: [], folders: [], ideas: [] });
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.json({ projects: [], files: [], folders: [], clients: [] });
+
+    const regex = new RegExp(q, 'i');
+    let projectFilter = { name: regex };
+    let fileFilter = { originalName: regex };
+    let folderFilter = { name: regex };
+    let clientFilter = { $or: [{ companyName: regex }, { clientName: regex }, { projectName: regex }] };
+
+    if (req.user.role !== 'ADMIN') {
+      const memberships = await ProjectMember.find({ user: req.user._id }).select('project');
+      const pids = memberships.map((m) => m.project);
+      projectFilter = { $and: [projectFilter, { $or: [{ owner: req.user._id }, { _id: { $in: pids } }] }] };
+      fileFilter = {
+        $and: [
+          fileFilter,
+          { $or: [{ uploadedBy: req.user._id }, { project: { $in: pids } }, { assignedUsers: req.user._id }, { isPublicToUsers: true }] },
+        ],
+      };
+      folderFilter = {
+        $and: [
+          folderFilter,
+          { $or: [{ owner: req.user._id }, { project: { $in: pids } }, { assignedUsers: req.user._id }, { isPublicToUsers: true }] },
+        ],
+      };
+      clientFilter = { $and: [clientFilter, { assignedUsers: req.user._id }] };
     }
-    const rx = new RegExp(q, 'i');
-    const isAdmin = req.user.role === 'admin';
 
-    const projectFilter = {
-      $or: [{ name: rx }, { description: rx }, { category: rx }],
-      ...(!isAdmin && {
-        $and: [{ $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }] }],
-      }),
-    };
-
-    const clientFilter = {
-      $or: [{ companyName: rx }, { contactPerson: rx }, { businessCategory: rx }],
-      ...(!isAdmin && { assignedTo: req.user._id }),
-    };
-
-    const fileFilter = {
-      originalName: rx,
-      ...(!isAdmin && { uploadedBy: req.user._id }),
-    };
-
-    const adminUploadFilter = {
-      $or: [{ originalName: rx }, { description: rx }, { tags: rx }],
-      ...(!isAdmin && { sharedWith: req.user._id }),
-    };
-
-    const folderFilter = {
-      $or: [{ name: rx }, { path: rx }],
-      ...(!isAdmin && { scope: { $ne: 'admin_uploads' }, createdBy: req.user._id }),
-    };
-
-    const ideaFilter = {
-      user: req.user._id,
-      $or: [{ title: rx }, { content: rx }, { keywords: rx }],
-    };
-
-    const [projects, clients, files, adminUploads, folders, ideas] = await Promise.all([
-      Project.find(projectFilter).select('name status month year').limit(5),
-      Client.find(clientFilter).select('companyName status').limit(5),
-      File.find(fileFilter).select('originalName project client').limit(5),
-      AdminUpload.find(adminUploadFilter).select('originalName').limit(5),
-      Folder.find(folderFilter).select('name path scope').limit(5),
-      AIGeneratedIdea.find(ideaFilter).select('title').limit(5),
+    const [projects, files, folders, clients] = await Promise.all([
+      Project.find(projectFilter).limit(8),
+      File.find(fileFilter).limit(10),
+      Folder.find(folderFilter).limit(8),
+      Client.find(clientFilter).limit(6),
     ]);
 
-    res.json({ projects, clients, files, adminUploads, folders, ideas });
+    res.json({ projects, files, folders, clients });
   } catch (err) {
     next(err);
   }

@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { seedDatabase } from './seed/seedData.js';
@@ -16,7 +16,7 @@ async function start() {
       console.log('Connected to MongoDB');
     } catch (err) {
       if (process.env.MONGODB_URI.includes('127.0.0.1') || process.env.MONGODB_URI.includes('localhost')) {
-        console.warn('Local MongoDB not reachable, starting embedded MongoDB instance...');
+        console.warn('Local MongoDB not reachable, starting persistent embedded MongoDB...');
         usingEmbedded = true;
       } else {
         throw err;
@@ -29,9 +29,7 @@ async function start() {
   if (usingEmbedded) {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     const dbPath = path.resolve(process.cwd(), '.mongodb-data');
-    if (!fs.existsSync(dbPath)) {
-      fs.mkdirSync(dbPath, { recursive: true });
-    }
+    fs.mkdirSync(dbPath, { recursive: true });
     const mongod = await MongoMemoryServer.create({
       instance: {
         dbPath,
@@ -40,16 +38,17 @@ async function start() {
     });
     await connectDB(mongod.getUri());
     console.log('Connected to persistent embedded MongoDB (.mongodb-data)');
-    await seedDatabase();
   }
+
+  await seedDatabase();
 
   const app = createApp();
   app.listen(PORT, () => {
-    console.log(`WorkSpace AI server listening on http://localhost:${PORT}`);
+    console.log(`GROWTHPILOT server listening on http://localhost:${PORT}`);
   });
 }
 
 start().catch((err) => {
-  console.error('Failed to start server:', err);
+  console.error('Failed to start GROWTHPILOT server:', err);
   process.exit(1);
 });

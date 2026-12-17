@@ -1,26 +1,32 @@
 import React from 'react';
 
-const STYLES = {
-  Pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  'In Progress': 'bg-blue-50 text-blue-700 border-blue-200',
-  Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  New: 'bg-purple-50 text-purple-700 border-purple-200',
-  Onboarding: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  Active: 'bg-sky-50 text-sky-700 border-sky-200',
-  High: 'bg-rose-50 text-rose-700 border-rose-200',
-  Medium: 'bg-amber-50 text-amber-700 border-amber-200',
-  Low: 'bg-slate-100 text-slate-600 border-slate-200',
-  admin: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  user: 'bg-slate-100 text-slate-700 border-slate-200',
+const STATUS_MAP = {
+  Completed: 'bg-success-subtle text-success',
+  Complete: 'bg-success-subtle text-success',
+  SUCCESS: 'bg-success-subtle text-success',
+  Active: 'bg-success-subtle text-success',
+  Healthy: 'bg-success-subtle text-success',
+  Approved: 'bg-success-subtle text-success',
+
+  'In Progress': 'bg-primary-subtle text-primary',
+  Backup: 'bg-primary-subtle text-primary',
+  Onboarding: 'bg-info-subtle text-info',
+  'Requirements Received': 'bg-info-subtle text-info',
+
+  Pending: 'bg-warning-subtle text-warning',
+  'Under Review': 'bg-warning-subtle text-warning',
+  New: 'bg-secondary-subtle text-secondary',
+  RateLimited: 'bg-warning-subtle text-warning',
+  ALERT: 'bg-warning-subtle text-warning',
+
+  FAILURE: 'bg-danger-subtle text-danger',
+  Exhausted: 'bg-danger-subtle text-danger',
+  Invalid: 'bg-danger-subtle text-danger',
+  Failed: 'bg-danger-subtle text-danger',
+  Inactive: 'bg-secondary-subtle text-secondary',
 };
 
-export default function StatusBadge({ value, className = '' }) {
-  const style = STYLES[value] || 'bg-slate-100 text-slate-700 border-slate-200';
-  return (
-    <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${style} ${className}`}
-    >
-      {value}
-    </span>
-  );
+export default function StatusBadge({ status }) {
+  const cls = STATUS_MAP[status] || 'bg-secondary-subtle text-secondary';
+  return <span className={`badge rounded-pill fw-semibold px-2 py-1 ${cls}`}>{status}</span>;
 }

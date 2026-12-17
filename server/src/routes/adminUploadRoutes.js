@@ -1,180 +1,130 @@
+import path from 'node:path';
 import express from 'express';
-import AdminUpload from '../models/AdminUpload.js';
+import File from '../models/File.js';
 import Folder from '../models/Folder.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { upload } from '../middleware/upload.js';
-import { getYearMonth } from '../utils/dateHelpers.js';
-import { logActivity, createNotification } from '../utils/activityLogger.js';
-import { storeUploadedFile, removeStoredFile } from '../services/storageService.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { uploadMiddleware } from '../middleware/upload.js';
+import { saveUploadedFile, deleteStoredFile } from '../services/storageService.js';
+import { recordAudit } from '../utils/auditLogger.js';
+import { notifyUsers } from '../services/notificationService.js';
 
 const router = express.Router();
-router.use(authenticate);
-
-router.get('/folders', requireAdmin, async (req, res, next) => {
-  try {
-    const filter = { scope: 'admin_uploads' };
-    if (req.query.year) filter.year = Number(req.query.year);
-    const folders = await Folder.find(filter).sort({ month: 1, name: 1 });
-    res.json({ folders });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post('/folders', requireAdmin, async (req, res, next) => {
-  try {
-    const { name, year, month, parentId } = req.body;
-    if (!name?.trim()) return res.status(400).json({ message: 'Folder name is required' });
-
-    const { year: curYear, month: curMonth } = getYearMonth();
-    const targetYear = Number(year) || curYear;
-    const targetMonth = month || curMonth;
-
-    let pathPrefix = `Admin Uploads/${targetYear}/${targetMonth}`;
-    if (parentId) {
-      const parent = await Folder.findById(parentId);
-      if (parent?.path) pathPrefix = parent.path;
-    }
-
-    const folder = await Folder.create({
-      name: name.trim(),
-      scope: 'admin_uploads',
-      year: targetYear,
-      month: targetMonth,
-      parentFolder: parentId || null,
-      path: `${pathPrefix}/${name.trim()}`,
-      createdBy: req.user._id,
-    });
-
-    res.status(201).json({ folder });
-  } catch (err) {
-    next(err);
-  }
-});
+router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {
-    const isAdmin = req.user.role === 'admin';
-    const { year, month, folderId, search, tag } = req.query;
+    const { category = '', month = '', search = '' } = req.query;
+    const filter = { section: 'Admin Resources' };
 
-    const filter = isAdmin ? {} : { sharedWith: req.user._id };
-    if (isAdmin && year) filter.year = Number(year);
-    if (isAdmin && month && month !== 'All') filter.month = month;
-    if (isAdmin && folderId && folderId !== 'All') filter.folder = folderId;
-    if (tag) filter.tags = { $in: [new RegExp(tag, 'i')] };
-    if (search) {
-      const rx = new RegExp(search, 'i');
-      filter.$and = [
-        ...(filter.$and || []),
-        { $or: [{ originalName: rx }, { description: rx }, { tags: rx }] },
-      ];
+    if (category) filter.category = category;
+    if (month) filter.month = Number(month);
+    if (search) filter.originalName = new RegExp(search, 'i');
+
+    if (req.user.role !== 'ADMIN') {
+      filter.$or = [{ isPublicToUsers: true }, { assignedUsers: req.user._id }];
     }
 
-    const files = await AdminUpload.find(filter)
-      .populate('folder', 'name path month year')
-      .populate('uploadedBy', 'name')
-      .populate('sharedWith', 'name email')
+    const resources = await File.find(filter)
+      .populate('uploadedBy', 'name email userCode')
+      .populate('assignedUsers', 'name email userCode')
       .sort({ createdAt: -1 });
 
-    res.json({ files });
+    res.json({ resources });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/', requireAdmin, upload.array('files', 20), async (req, res, next) => {
+router.post('/', requireAdmin, uploadMiddleware.array('files', 10), async (req, res, next) => {
   try {
-    const { description, tags, folderId } = req.body;
-    if (!req.files?.length) {
-      return res.status(400).json({ message: 'Please upload at least one file' });
+    if (!req.files?.length) return res.status(400).json({ message: 'Select at least one resource file.' });
+
+    const {
+      category = 'Documents',
+      workDate = new Date().toISOString(),
+      assignedUsers = '[]',
+      isPublicToUsers = 'false',
+    } = req.body;
+
+    let parsedUsers = [];
+    try {
+      parsedUsers = Array.isArray(assignedUsers) ? assignedUsers : JSON.parse(assignedUsers);
+    } catch {
+      parsedUsers = [];
     }
 
-    const { year, month } = getYearMonth();
-    const parsedTags = tags
-      ? String(tags)
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : [];
+    const folder = await Folder.findOne({ section: 'Admin Resources', name: category }) ||
+      await Folder.findOne({ section: 'Admin Resources', parent: null });
 
     const created = [];
     for (const f of req.files) {
-      const stored = await storeUploadedFile(f, `workspace-ai/admin-uploads/${year}/${month}`);
-      const doc = await AdminUpload.create({
+      const stored = await saveUploadedFile(f);
+      const ext = path.extname(f.originalname).toLowerCase().replace('.', '');
+      const doc = await File.create({
         originalName: f.originalname,
+        storedName: stored.storedName,
         mimeType: f.mimetype,
+        extension: ext,
         size: f.size,
+        storageProvider: stored.storageProvider,
         url: stored.url,
         publicId: stored.publicId,
-        storageProvider: stored.storageProvider,
-        description: description || '',
-        tags: parsedTags,
-        year,
-        month,
-        folder: folderId || null,
+        section: 'Admin Resources',
+        category,
+        folder: folder?._id || null,
         uploadedBy: req.user._id,
+        assignedUsers: parsedUsers,
+        isPublicToUsers: isPublicToUsers === 'true' || isPublicToUsers === true,
+        workDate: new Date(workDate),
       });
       created.push(doc);
     }
 
-    await logActivity({
-      userId: req.user._id,
-      action: `uploaded ${created.length} file(s) to Admin Uploads`,
-      entityType: 'admin_upload',
-      details: `${month} ${year}`,
-    });
-
-    res.status(201).json({ files: created });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.put('/:id/move', requireAdmin, async (req, res, next) => {
-  try {
-    const file = await AdminUpload.findByIdAndUpdate(
-      req.params.id,
-      { folder: req.body.folderId || null },
-      { new: true }
-    );
-    if (!file) return res.status(404).json({ message: 'File not found' });
-    res.json({ file });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.put('/:id/share', requireAdmin, async (req, res, next) => {
-  try {
-    const userIds = Array.isArray(req.body.userIds) ? req.body.userIds : [];
-    const file = await AdminUpload.findById(req.params.id);
-    if (!file) return res.status(404).json({ message: 'File not found' });
-
-    const prevSet = new Set(file.sharedWith.map(String));
-    file.sharedWith = userIds;
-    await file.save();
-
-    for (const uid of userIds) {
-      if (!prevSet.has(String(uid))) {
-        await createNotification({
-          recipient: uid,
-          sender: req.user._id,
-          type: 'file_shared',
-          title: 'New File Shared With You',
-          message: `Admin shared "${file.originalName}" with you.`,
-          link: '/admin-uploads',
-        });
-      }
+    if (parsedUsers.length) {
+      await notifyUsers({
+        recipientIds: parsedUsers,
+        senderId: req.user._id,
+        type: 'FILE_UPLOADED',
+        title: `New Admin Resource (${category})`,
+        message: `${req.user.name} shared ${created.length} resource file(s) with you.`,
+        link: '/admin/uploads',
+      });
     }
 
-    await logActivity({
-      userId: req.user._id,
-      action: `updated sharing for "${file.originalName}"`,
-      entityType: 'admin_upload',
-      entityId: file._id,
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'ADMIN_ACTIVITY',
+      activityType: 'ADMIN_RESOURCE_UPLOADED',
+      description: `Admin uploaded ${created.map((c) => c.originalName).join(', ')} under ${category}`,
+      status: 'SUCCESS',
     });
 
-    res.json({ file });
+    res.status(201).json({ resources: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/permissions', requireAdmin, async (req, res, next) => {
+  try {
+    const file = await File.findById(req.params.id);
+    if (!file) return res.status(404).json({ message: 'Resource not found.' });
+
+    if (req.body.assignedUsers !== undefined) file.assignedUsers = req.body.assignedUsers;
+    if (req.body.isPublicToUsers !== undefined) file.isPublicToUsers = Boolean(req.body.isPublicToUsers);
+    await file.save();
+
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'ADMIN_ACTIVITY',
+      activityType: 'PERMISSION_UPDATED',
+      description: `Updated resource access permissions for "${file.originalName}"`,
+      status: 'SUCCESS',
+    });
+
+    res.json({ resource: file });
   } catch (err) {
     next(err);
   }
@@ -182,11 +132,21 @@ router.put('/:id/share', requireAdmin, async (req, res, next) => {
 
 router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
-    const file = await AdminUpload.findById(req.params.id);
-    if (!file) return res.status(404).json({ message: 'File not found' });
-    await removeStoredFile(file);
+    const file = await File.findById(req.params.id);
+    if (!file) return res.status(404).json({ message: 'Resource not found.' });
+    await deleteStoredFile(file);
     await file.deleteOne();
-    res.json({ message: 'Admin upload deleted' });
+
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'ADMIN_ACTIVITY',
+      activityType: 'ADMIN_RESOURCE_DELETED',
+      description: `Deleted Admin Resource "${file.originalName}"`,
+      status: 'SUCCESS',
+    });
+
+    res.json({ message: 'Resource deleted.' });
   } catch (err) {
     next(err);
   }

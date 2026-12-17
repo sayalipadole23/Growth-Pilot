@@ -1,187 +1,331 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, Sparkles, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Sparkles, Sun, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from '../components/BrandLogo';
+import api from '../services/api';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, register, theme, toggleTheme } = useAuth();
   const navigate = useNavigate();
+
+  const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState('');
+  const [department, setDepartment] = useState('Engineering');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Forgot / Reset Password Modal
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetStep, setResetStep] = useState(1);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim() || !password) {
-      toast.error('Please enter your email and password.');
-      return;
-    }
-    setLoading(true);
+    setSubmitting(true);
     try {
-      const user = await login(email.trim(), password);
-      toast.success(`Welcome back, ${user.name}!`);
-      navigate('/dashboard');
+      if (mode === 'login') {
+        const user = await login({ email, password, rememberMe });
+        toast.success(`Welcome back, ${user.name}`);
+        navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
+      } else {
+        await register({ name, email, password, department });
+        toast.success('Account registered! Please sign in.');
+        setMode('login');
+      }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Invalid credentials');
+      toast.error(err.response?.data?.message || 'Authentication failed.');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const fillDemo = (role) => {
-    if (role === 'admin') {
-      setEmail('admin@workspaceai.com');
-      setPassword('Admin@123');
-    } else {
-      setEmail('alex@workspaceai.com');
-      setPassword('User@123');
+  const handleRequestReset = async (e) => {
+    e.preventDefault();
+    try {
+      const { data } = await api.post('/auth/forgot-password', { email: forgotEmail });
+      toast.success(data.message);
+      if (data.devResetToken) {
+        setResetToken(data.devResetToken);
+      }
+      setResetStep(2);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not request reset.');
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    try {
+      const { data } = await api.post('/auth/reset-password', { token: resetToken, newPassword });
+      toast.success(data.message);
+      setShowForgot(false);
+      setResetStep(1);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Reset failed.');
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-slate-50 via-indigo-50/40 to-purple-50/50">
-      {/* Left Hero Panel */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 text-white p-12 flex-col justify-between relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl" />
-
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center font-bold text-xl">
-            W
-          </div>
-          <div>
-            <h1 className="font-bold text-xl tracking-tight">WorkSpace AI</h1>
-            <p className="text-xs text-indigo-100">Project, Client &amp; Content Management</p>
-          </div>
-        </div>
-
-        <div className="relative z-10 max-w-lg space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-xs font-medium">
-            <Sparkles className="w-4 h-4" />
-            AI-Powered Creative &amp; Project Workspace
-          </div>
-          <h2 className="text-4xl font-bold leading-tight">
-            One unified hub for projects, clients, files, and AI content ideas.
-          </h2>
-          <p className="text-indigo-100 text-base leading-relaxed">
-            Organize monthly project deliverables, onboard clients with structured requirement folders, share curated admin assets, and analyze videos with our Creative AI Assistant.
-          </p>
-          <div className="grid grid-cols-3 gap-4 pt-2">
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <p className="text-2xl font-bold">Auto</p>
-              <p className="text-xs text-indigo-100 mt-1">Month-wise Folders</p>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <p className="text-2xl font-bold">Client</p>
-              <p className="text-xs text-indigo-100 mt-1">CRM &amp; Onboarding</p>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <p className="text-2xl font-bold">Vision</p>
-              <p className="text-xs text-indigo-100 mt-1">AI Video Analyzer</p>
-            </div>
-          </div>
-        </div>
-
-        <p className="relative z-10 text-xs text-indigo-200">
-          WorkSpace AI Platform • Role-Based Workspace Security
-        </p>
-      </div>
-
-      {/* Right Login Card */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-soft border border-slate-200/80 p-8 sm:p-10">
-          <div className="lg:hidden flex items-center gap-2.5 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-purple-600 text-white font-bold flex items-center justify-center">
-              W
-            </div>
-            <span className="font-bold text-lg text-slate-900">WorkSpace AI</span>
-          </div>
-
-          <h2 className="text-2xl font-bold text-slate-900">Sign in to your workspace</h2>
-          <p className="text-sm text-slate-500 mt-1.5">
-            Accounts are provisioned by your workspace administrator.
-          </p>
-
-          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4" style={{ background: 'var(--gp-bg)' }}>
+      <div className="gp-card overflow-hidden w-100" style={{ maxWidth: 1020 }}>
+        <div className="row g-0">
+          <div
+            className="col-lg-6 p-4 p-md-5 text-white d-flex flex-column justify-content-between"
+            style={{ background: 'linear-gradient(145deg, #0B1437 0%, #1E3A8A 55%, #7C3AED 100%)' }}
+          >
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition"
-                  required
-                />
-              </div>
+              <BrandLogo size={46} lightText showTagline />
+              <h2 className="fw-bold mt-4 mb-3">Smart Project Management, Client Collaboration &amp; Secure Workspace</h2>
+              <p className="opacity-75 small">
+                Centralize project repositories, client onboarding, monthly activity organization,
+                security audit logs, and Gemini-powered technical support in one enterprise workspace.
+              </p>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full pl-10 pr-10 py-2.5 text-sm border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition"
-                  required
-                />
+            <div className="d-flex flex-column gap-2 small mt-4">
+              <div><CheckCircle2 size={15} className="me-2 text-info" />Role-Isolated Admin &amp; User Dashboards</div>
+              <div><CheckCircle2 size={15} className="me-2 text-info" />Google Drive-Style Project Repository</div>
+              <div><CheckCircle2 size={15} className="me-2 text-info" />Immutable Security &amp; Audit Center</div>
+              <div><CheckCircle2 size={15} className="me-2 text-info" />Encrypted API Key Manager with Auto-Failover</div>
+            </div>
+
+            <div className="mt-4 pt-3 border-top border-white border-opacity-10 d-flex align-items-center justify-content-between">
+              <span className="small opacity-75">Want to preview UI wireframes?</span>
+              <Link to="/prototype" className="btn btn-sm btn-light fw-semibold">
+                <Sparkles size={14} className="me-1 text-primary" /> Clickable Prototype
+              </Link>
+            </div>
+          </div>
+
+          <div className="col-lg-6 p-4 p-md-5">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <div className="btn-group btn-group-sm">
                 <button
                   type="button"
-                  onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className={`btn ${mode === 'login' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => setMode('login')}
                 >
-                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${mode === 'register' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => setMode('register')}
+                >
+                  <UserPlus size={14} className="me-1" /> Register
                 </button>
               </div>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => toggleTheme()}>
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 text-white font-semibold text-sm rounded-xl shadow-sm transition disabled:opacity-60"
-            >
-              {loading ? 'Signing in...' : 'Sign In'}
-              {!loading && <ArrowRight className="w-4 h-4" />}
-            </button>
-          </form>
-
-          {/* Quick Demo Credentials */}
-          <div className="mt-7 pt-6 border-t border-slate-100">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              Demo Accounts (Seed Data)
+            <h4 className="fw-bold mb-1">{mode === 'login' ? 'Welcome back to GROWTHPILOT' : 'Create Workspace Account'}</h4>
+            <p className="text-muted small mb-4">
+              {mode === 'login'
+                ? 'Sign in with your email and password to access your authorized workspace.'
+                : 'Register a standard User workspace account (minimum 8-character password).'}
             </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => fillDemo('admin')}
-                className="px-3 py-2 text-left rounded-xl border border-indigo-100 bg-indigo-50/60 hover:bg-indigo-100/70 transition"
-              >
-                <p className="text-xs font-semibold text-indigo-700">Admin Demo</p>
-                <p className="text-[11px] text-slate-500 truncate">admin@workspaceai.com</p>
+
+            <form onSubmit={handleSubmit}>
+              {mode === 'register' && (
+                <>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Full Name</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="e.g. Rahul Sharma"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Department</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="mb-3">
+                <label className="form-label small fw-semibold">Email Address</label>
+                <div className="input-group">
+                  <span className="input-group-text"><Mail size={15} /></span>
+                  <input
+                    type="email"
+                    className="form-control"
+                    placeholder="name@growthpilot.io"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="mb-3">
+                <label className="form-label small fw-semibold">Password</label>
+                <div className="input-group">
+                  <span className="input-group-text"><Lock size={15} /></span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-control"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setShowPassword((s) => !s)}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              {mode === 'login' && (
+                <div className="d-flex justify-content-between align-items-center mb-4">
+                  <div className="form-check">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      id="rememberMeCheck"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                    />
+                    <label className="form-check-label small" htmlFor="rememberMeCheck">
+                      Remember Me
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 text-decoration-none"
+                    onClick={() => setShowForgot(true)}
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+              )}
+
+              <button type="submit" className="btn btn-gp-primary w-100 py-2" disabled={submitting}>
+                {submitting ? 'Authenticating...' : mode === 'login' ? 'Login to GROWTHPILOT' : 'Create Account'}
               </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('user')}
-                className="px-3 py-2 text-left rounded-xl border border-purple-100 bg-purple-50/60 hover:bg-purple-100/70 transition"
-              >
-                <p className="text-xs font-semibold text-purple-700">User Demo</p>
-                <p className="text-[11px] text-slate-500 truncate">alex@workspaceai.com</p>
-              </button>
-            </div>
+            </form>
+
+            {mode === 'login' && (
+              <div className="mt-4 pt-3 border-top">
+                <div className="small text-muted mb-2 fw-semibold">Demo Credentials Quick Fill:</div>
+                <div className="d-flex gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary flex-fill"
+                    onClick={() => {
+                      setEmail('admin@growthpilot.io');
+                      setPassword('Admin@123');
+                    }}
+                  >
+                    Fill Admin Demo
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary flex-fill"
+                    onClick={() => {
+                      setEmail('rahul@growthpilot.io');
+                      setPassword('User@123');
+                    }}
+                  >
+                    Fill User Demo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {showForgot && (
+        <div className="modal d-block" tabIndex="-1" style={{ background: 'rgba(11,20,55,0.6)', zIndex: 1090 }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content rounded-4 border-0 shadow-lg p-2">
+              <div className="modal-header border-0">
+                <h6 className="modal-title fw-bold">Password Recovery</h6>
+                <button type="button" className="btn-close" onClick={() => setShowForgot(false)} />
+              </div>
+              {resetStep === 1 ? (
+                <form onSubmit={handleRequestReset}>
+                  <div className="modal-body">
+                    <p className="small text-muted">Enter your registered email to issue a password reset token.</p>
+                    <input
+                      type="email"
+                      className="form-control"
+                      placeholder="name@growthpilot.io"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="modal-footer border-0">
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowForgot(false)}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn-sm btn-gp-primary">
+                      Request Reset Token
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleResetPassword}>
+                  <div className="modal-body d-flex flex-column gap-3">
+                    <div>
+                      <label className="form-label small fw-semibold">Reset Token</label>
+                      <input
+                        type="text"
+                        className="form-control font-mono form-control-sm"
+                        value={resetToken}
+                        onChange={(e) => setResetToken(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label small fw-semibold">New Password (min 8 chars)</label>
+                      <input
+                        type="password"
+                        className="form-control"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        minLength={8}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="modal-footer border-0">
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setResetStep(1)}>
+                      Back
+                    </button>
+                    <button type="submit" className="btn btn-sm btn-gp-primary">
+                      Reset Password
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

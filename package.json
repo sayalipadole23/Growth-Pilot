@@ -1,9 +1,10 @@
 {
-  "name": "workspace-ai",
+  "name": "growthpilot",
   "version": "1.0.0",
   "private": true,
-  "description": "WorkSpace AI – Project, Client & Content Management Platform",
+  "description": "GROWTHPILOT – Smart Project Management, Client Collaboration & Secure Workspace Platform",
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
     "start:server": "npm --prefix server start",

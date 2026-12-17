@@ -1,59 +1,103 @@
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'path';
+import cookieParser from 'cookie-parser';
+import { rateLimit } from 'express-rate-limit';
+
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
-import adminUploadRoutes from './routes/adminUploadRoutes.js';
+import repositoryRoutes from './routes/repositoryRoutes.js';
 import clientRoutes from './routes/clientRoutes.js';
+import monthlyRoutes from './routes/monthlyRoutes.js';
+import adminUploadRoutes from './routes/adminUploadRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
-import reportRoutes from './routes/reportRoutes.js';
-import searchRoutes from './routes/searchRoutes.js';
+import auditRoutes from './routes/auditRoutes.js';
+import apiKeyRoutes from './routes/apiKeyRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import settingsRoutes from './routes/settingsRoutes.js';
+import searchRoutes from './routes/searchRoutes.js';
 
 export function createApp() {
   const app = express();
+
+  // Respect reverse proxy headers when deployed behind Nginx/Render/Vercel/Cloudflare
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
+
+  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
   app.use(
     cors({
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      origin: allowedOrigin.split(',').map((o) => o.trim()),
       credentials: true,
     })
   );
-  app.use(express.json({ limit: '15mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+  app.use(cookieParser());
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+  const isTest = process.env.NODE_ENV === 'test';
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 5000 : 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many requests from this IP. Please slow down.' },
+  });
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isTest ? 500 : 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many authentication attempts. Please wait 15 minutes.' },
+  });
+
+  app.use('/api', apiLimiter);
+  app.use('/api/auth/login', authLimiter);
+  app.use('/api/auth/forgot-password', authLimiter);
 
   const uploadsDir = path.resolve(process.cwd(), 'uploads');
   app.use('/uploads', express.static(uploadsDir));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'WorkSpace AI API' });
+    res.json({
+      status: 'ok',
+      service: 'GROWTHPILOT API',
+      tagline: 'Organize Smarter. Work Better. Grow Faster.',
+    });
   });
 
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/projects', projectRoutes);
-  app.use('/api/admin-uploads', adminUploadRoutes);
+  app.use('/api/repository', repositoryRoutes);
   app.use('/api/clients', clientRoutes);
+  app.use('/api/monthly', monthlyRoutes);
+  app.use('/api/admin-uploads', adminUploadRoutes);
   app.use('/api/ai', aiRoutes);
-  app.use('/api/reports', reportRoutes);
-  app.use('/api/search', searchRoutes);
+  app.use('/api/audit', auditRoutes);
+  app.use('/api/api-keys', apiKeyRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/settings', settingsRoutes);
+  app.use('/api/search', searchRoutes);
 
-  // Error handler
   app.use((err, _req, res, _next) => {
-    console.error(err);
-    const status = err.status || 500;
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[GROWTHPILOT Error]:', err.message);
+    }
+    const status = err.status || (err.name === 'MulterError' ? 400 : 500);
     res.status(status).json({
-      message: err.message || 'Internal server error',
+      message: status >= 500 ? 'Internal server error' : err.message,
     });
   });
 

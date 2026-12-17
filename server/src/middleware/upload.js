@@ -1,24 +1,39 @@
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
+import fs from 'node:fs';
+import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 
-const tempDir = path.resolve(process.cwd(), 'tmp_uploads');
-if (!fs.existsSync(tempDir)) {
-  fs.mkdirSync(tempDir, { recursive: true });
-}
+const tmpDir = path.resolve(process.cwd(), 'tmp_uploads');
+fs.mkdirSync(tmpDir, { recursive: true });
+
+export const ALLOWED_EXTENSIONS = new Set([
+  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.md',
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg',
+  '.mp4', '.mov', '.webm', '.avi',
+  '.zip', '.json', '.js', '.jsx', '.ts', '.tsx', '.html', '.css',
+]);
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, tempDir),
+  destination: (_req, _file, cb) => cb(null, tmpDir),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '');
+    const ext = path.extname(file.originalname).toLowerCase();
     cb(null, `${uuidv4()}${ext}`);
   },
 });
 
-export const upload = multer({
+export const uploadMiddleware = multer({
   storage,
   limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB max
+    fileSize: Number(process.env.MAX_FILE_SIZE_MB || 30) * 1024 * 1024,
+    files: 10,
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.has(ext)) {
+      const err = new Error(`Unsupported file type "${ext}". Allowed formats: PDF, DOCX, XLSX, Images, Videos, ZIP, Text/Code.`);
+      err.status = 400;
+      return cb(err);
+    }
+    cb(null, true);
   },
 });

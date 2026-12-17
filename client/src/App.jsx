@@ -1,25 +1,28 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Layout from './components/Layout';
+import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import ProjectsPage from './pages/ProjectsPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
+import UserDashboardPage from './pages/UserDashboardPage';
+import RepositoryPage from './pages/RepositoryPage';
 import ClientsPage from './pages/ClientsPage';
+import MonthlyWorkspacePage from './pages/MonthlyWorkspacePage';
 import AdminUploadsPage from './pages/AdminUploadsPage';
-import AIAssistantPage from './pages/AIAssistantPage';
-import MonthlyReportsPage from './pages/MonthlyReportsPage';
+import SecurityAuditPage from './pages/SecurityAuditPage';
+import ApiKeyManagerPage from './pages/ApiKeyManagerPage';
+import AISupportPage from './pages/AISupportPage';
 import NotificationsPage from './pages/NotificationsPage';
-import UserManagementPage from './pages/UserManagementPage';
 import SettingsPage from './pages/SettingsPage';
+import PrototypeApp from './prototype/PrototypeApp';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { isAuthenticated, isAdmin, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-vh-100 d-flex align-items-center justify-content-center" style={{ background: 'var(--gp-bg)' }}>
+        <div className="spinner-border text-primary" role="status" />
       </div>
     );
   }
@@ -29,74 +32,91 @@ function ProtectedRoute({ children, adminOnly = false }) {
 }
 
 function PublicRoute({ children }) {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, isAdmin, loading } = useAuth();
   if (loading) return null;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) return <Navigate to={isAdmin ? '/admin/dashboard' : '/dashboard'} replace />;
   return children;
+}
+
+function RoleHomeRedirect() {
+  const { isAdmin } = useAuth();
+  return <Navigate to={isAdmin ? '/admin/dashboard' : '/dashboard'} replace />;
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3500,
-            style: {
-              borderRadius: '12px',
-              background: '#0f172a',
-              color: '#fff',
-              fontSize: '13px',
-            },
-          }}
+    <BrowserRouter>
+      <Routes>
+        <Route path="/prototype" element={<PrototypeApp />} />
+        <Route
+          path="/*"
+          element={
+            <AuthProvider>
+              <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+              <Routes>
+                <Route
+                  path="login"
+                  element={
+                    <PublicRoute>
+                      <LoginPage />
+                    </PublicRoute>
+                  }
+                />
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<RoleHomeRedirect />} />
+                  <Route
+                    path="admin/dashboard"
+                    element={
+                      <ProtectedRoute adminOnly>
+                        <AdminDashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="dashboard" element={<UserDashboardPage />} />
+                  <Route path="repository" element={<RepositoryPage />} />
+                  <Route path="clients" element={<ClientsPage />} />
+                  <Route path="monthly" element={<MonthlyWorkspacePage />} />
+                  <Route
+                    path="admin/uploads"
+                    element={
+                      <ProtectedRoute adminOnly>
+                        <AdminUploadsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/security-audit"
+                    element={
+                      <ProtectedRoute adminOnly>
+                        <SecurityAuditPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="admin/api-keys"
+                    element={
+                      <ProtectedRoute adminOnly>
+                        <ApiKeyManagerPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="ai-support" element={<AISupportPage />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AuthProvider>
+          }
         />
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <LoginPage />
-              </PublicRoute>
-            }
-          />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="my-projects" element={<ProjectsPage mode="my" />} />
-            <Route
-              path="all-projects"
-              element={
-                <ProtectedRoute adminOnly>
-                  <ProjectsPage mode="all" />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="clients" element={<ClientsPage />} />
-            <Route path="admin-uploads" element={<AdminUploadsPage />} />
-            <Route path="ai-assistant" element={<AIAssistantPage />} />
-            <Route path="reports" element={<MonthlyReportsPage />} />
-            <Route path="notifications" element={<NotificationsPage />} />
-            <Route
-              path="users"
-              element={
-                <ProtectedRoute adminOnly>
-                  <UserManagementPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="settings" element={<SettingsPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+      </Routes>
+    </BrowserRouter>
   );
 }

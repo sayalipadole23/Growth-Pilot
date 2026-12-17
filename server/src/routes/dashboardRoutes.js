@@ -1,98 +1,164 @@
 import express from 'express';
+import User from '../models/User.js';
 import Project from '../models/Project.js';
+import ProjectMember from '../models/ProjectMember.js';
 import Client from '../models/Client.js';
-import ClientRequirement from '../models/ClientRequirement.js';
 import File from '../models/File.js';
-import AdminUpload from '../models/AdminUpload.js';
-import ActivityLog from '../models/ActivityLog.js';
-import { authenticate } from '../middleware/auth.js';
-import { MONTHS } from '../utils/dateHelpers.js';
+import Task from '../models/Task.js';
+import AuditLog from '../models/AuditLog.js';
+import Notification from '../models/Notification.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { MONTH_NAMES } from '../services/workspaceBootstrap.js';
 
 const router = express.Router();
-router.use(authenticate);
+router.use(requireAuth);
 
-router.get('/overview', async (req, res, next) => {
+router.get('/admin', requireAdmin, async (req, res, next) => {
   try {
-    const isAdmin = req.user.role === 'admin';
-    const currentYear = new Date().getFullYear();
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const month = req.query.month ? Number(req.query.month) : null;
+    const { startDate, endDate } = req.query;
 
-    const projectFilter = isAdmin
-      ? {}
-      : { $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }] };
-    const clientFilter = isAdmin ? {} : { assignedTo: req.user._id };
-    const reqFilter = isAdmin ? { status: { $ne: 'Completed' } } : { assignedTo: req.user._id, status: { $ne: 'Completed' } };
+    const dateFilter = {};
+    if (startDate || endDate) {
+      dateFilter.createdAt = {};
+      if (startDate) dateFilter.createdAt.$gte = new Date(startDate);
+      if (endDate) dateFilter.createdAt.$lte = new Date(endDate);
+    } else if (month) {
+      dateFilter.year = year;
+      dateFilter.month = month;
+    }
 
     const [
-      allScopedProjects,
+      totalUsers,
+      activeUsers,
+      totalProjects,
+      activeProjects,
+      completedProjects,
+      pendingProjects,
       totalClients,
-      pendingRequirements,
-      fileCount,
-      adminUploadCount,
-      recentActivities,
+      totalFiles,
+      recentLogins,
+      recentFiles,
+      recentClients,
+      securityAlerts,
+      yearProjects,
+      yearFiles,
+      userOverview,
     ] = await Promise.all([
-      Project.find(projectFilter).populate('assignedTo', 'name email').sort({ createdAt: -1 }),
-      Client.countDocuments(clientFilter),
-      ClientRequirement.countDocuments(reqFilter),
-      isAdmin ? File.countDocuments({}) : File.countDocuments({ uploadedBy: req.user._id }),
-      isAdmin ? AdminUpload.countDocuments({}) : AdminUpload.countDocuments({ sharedWith: req.user._id }),
-      ActivityLog.find(isAdmin ? {} : { user: req.user._id })
-        .populate('user', 'name role')
+      User.countDocuments(),
+      User.countDocuments({ isActive: true }),
+      Project.countDocuments(dateFilter.year ? { year: dateFilter.year, month: dateFilter.month } : {}),
+      Project.countDocuments({ status: { $in: ['In Progress', 'Under Review'] } }),
+      Project.countDocuments({ status: 'Completed' }),
+      Project.countDocuments({ status: 'Pending' }),
+      Client.countDocuments(),
+      File.countDocuments(dateFilter.year ? { year: dateFilter.year, month: dateFilter.month } : {}),
+      AuditLog.find({ activityType: { $in: ['LOGIN_SUCCESS', 'LOGIN_FAILED'] } })
         .sort({ createdAt: -1 })
-        .limit(12),
+        .limit(8),
+      File.find().populate('uploadedBy', 'name userCode').sort({ createdAt: -1 }).limit(6),
+      Client.find().sort({ createdAt: -1 }).limit(5),
+      AuditLog.find({ $or: [{ isSuspicious: true }, { status: 'FAILURE' }, { status: 'ALERT' }] })
+        .sort({ createdAt: -1 })
+        .limit(6),
+      Project.find({ year }),
+      File.find({ year }),
+      User.find().select('name userCode role lastLogin isActive').sort({ lastLogin: -1 }).limit(6),
     ]);
 
-    const totalProjects = allScopedProjects.length;
-    const activeProjects = allScopedProjects.filter((p) => p.status === 'In Progress').length;
-    const completedProjects = allScopedProjects.filter((p) => p.status === 'Completed').length;
-    const pendingProjects = allScopedProjects.filter((p) => p.status === 'Pending').length;
-
-    const monthlyStats = MONTHS.map((m) => {
-      const monthProjects = allScopedProjects.filter(
-        (p) => p.year === currentYear && p.month === m
-      );
+    const monthlyAnalytics = MONTH_NAMES.map((mName, idx) => {
+      const m = idx + 1;
       return {
-        month: m.slice(0, 3),
-        created: monthProjects.length,
-        completed: monthProjects.filter((p) => p.status === 'Completed').length,
+        month: mName.slice(0, 3),
+        monthNumber: m,
+        projects: yearProjects.filter((p) => p.month === m).length,
+        completed: yearProjects.filter((p) => p.month === m && p.status === 'Completed').length,
+        files: yearFiles.filter((f) => f.month === m).length,
       };
     });
 
-    const statusBreakdown = [
-      { name: 'Pending', value: pendingProjects },
-      { name: 'In Progress', value: activeProjects },
-      { name: 'Completed', value: completedProjects },
-    ];
-
     res.json({
       stats: {
+        totalUsers,
+        activeUsers,
         totalProjects,
         activeProjects,
         completedProjects,
+        pendingProjects,
         totalClients,
-        pendingRequirements,
-        totalFiles: fileCount + adminUploadCount,
+        totalFiles,
       },
-      monthlyStats,
-      statusBreakdown,
-      recentProjects: allScopedProjects.slice(0, 6),
-      recentActivities,
+      monthlyAnalytics,
+      completionBreakdown: [
+        { name: 'Completed', value: completedProjects, color: '#10B981' },
+        { name: 'Active', value: activeProjects, color: '#2563EB' },
+        { name: 'Pending', value: pendingProjects, color: '#F59E0B' },
+      ],
+      userOverview,
+      recentLogins,
+      recentFiles,
+      recentClients,
+      securityAlerts,
     });
   } catch (err) {
     next(err);
   }
 });
 
-router.get('/activities', async (req, res, next) => {
+router.get('/user', async (req, res, next) => {
   try {
-    const isAdmin = req.user.role === 'admin';
-    const mine = req.query.mine === 'true' || !isAdmin;
-    const limit = Math.min(Number(req.query.limit) || 20, 100);
-    const filter = mine ? { user: req.user._id } : {};
-    const activities = await ActivityLog.find(filter)
-      .populate('user', 'name role')
-      .sort({ createdAt: -1 })
-      .limit(limit);
-    res.json({ activities });
+    const memberships = await ProjectMember.find({ user: req.user._id }).select('project');
+    const memberProjectIds = memberships.map((m) => m.project);
+
+    const projectFilter = {
+      $or: [{ owner: req.user._id }, { _id: { $in: memberProjectIds } }],
+    };
+
+    const myProjects = await Project.find(projectFilter).sort({ updatedAt: -1 });
+    const myProjectIds = myProjects.map((p) => p._id);
+
+    const [pendingTasks, recentActivities, recentDocuments, notifications] = await Promise.all([
+      Task.find({ assignedTo: req.user._id, status: { $ne: 'Completed' } }).sort({ dueDate: 1 }).limit(8),
+      AuditLog.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(8),
+      File.find({
+        $or: [
+          { uploadedBy: req.user._id },
+          { project: { $in: myProjectIds } },
+          { assignedUsers: req.user._id },
+          { isPublicToUsers: true },
+        ],
+      })
+        .populate('uploadedBy', 'name')
+        .sort({ createdAt: -1 })
+        .limit(6),
+      Notification.find({ recipient: req.user._id }).sort({ createdAt: -1 }).limit(6),
+    ]);
+
+    const year = new Date().getFullYear();
+    const monthlySummary = MONTH_NAMES.map((mName, idx) => {
+      const m = idx + 1;
+      return {
+        month: mName.slice(0, 3),
+        projects: myProjects.filter((p) => p.year === year && p.month === m).length,
+        documents: recentDocuments.filter((d) => d.year === year && d.month === m).length,
+      };
+    });
+
+    res.json({
+      stats: {
+        myTotalProjects: myProjects.length,
+        activeProjects: myProjects.filter((p) => ['In Progress', 'Under Review'].includes(p.status)).length,
+        completedProjects: myProjects.filter((p) => p.status === 'Completed').length,
+        pendingTasks: pendingTasks.length,
+      },
+      projectDeadlines: myProjects.filter((p) => p.deadline && p.status !== 'Completed').slice(0, 5),
+      pendingTasks,
+      recentActivities,
+      recentDocuments,
+      monthlySummary,
+      notifications,
+    });
   } catch (err) {
     next(err);
   }

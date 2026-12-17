@@ -1,268 +1,398 @@
-import React, { useState, useEffect } from 'react';
-import {
-  User,
-  Lock,
-  Clock,
-  Cpu,
-  CheckCircle2,
-  AlertCircle,
-  Bookmark,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { KeyRound, Moon, Plus, Save, Sun, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { authAPI, dashboardAPI, aiAPI } from '../services/api';
+import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import ConfirmModal from '../components/ConfirmModal';
+
+const ADMIN_TABS = [
+  'General Settings',
+  'User Management',
+  'Security Settings',
+  'API Key Manager',
+  'File Storage Settings',
+  'Notification Settings',
+  'Audit Log Configuration',
+  'Session Management',
+  'System Preferences',
+];
+
+const USER_TABS = [
+  'Personal Profile',
+  'Change Password',
+  'Notification Preferences',
+  'Theme Selection',
+  'Session Management',
+];
 
 export default function SettingsPage() {
-  const { user, updateUserState } = useAuth();
+  const { user, isAdmin, theme, toggleTheme, refreshUser } = useAuth();
+  const tabs = isAdmin ? ADMIN_TABS : USER_TABS;
+  const [activeTab, setActiveTab] = useState(0);
+
+  // User profile & password
   const [profile, setProfile] = useState({
     name: user?.name || '',
     department: user?.department || '',
+    jobTitle: user?.jobTitle || '',
+    phone: user?.phone || '',
+    notificationPreferences: user?.notificationPreferences || {},
   });
-  const [passwords, setPasswords] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [activities, setActivities] = useState([]);
-  const [savedIdeas, setSavedIdeas] = useState([]);
-  const [status, setStatus] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
+
+  // Sessions
+  const [sessions, setSessions] = useState([]);
+  const [currentSessionId, setCurrentSessionId] = useState('');
+
+  // Admin settings & users
+  const [adminSettings, setAdminSettings] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
+  const [deleteUserTarget, setDeleteUserTarget] = useState(null);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const [setRes, sesRes] = await Promise.all([
+        api.get('/settings'),
+        api.get('/auth/sessions', { params: { all: isAdmin ? 'true' : 'false' } }),
+      ]);
+      setAdminSettings(setRes.data.settings);
+      setSessions(sesRes.data.sessions || []);
+      setCurrentSessionId(sesRes.data.currentSessionId || '');
+
+      if (isAdmin) {
+        const usrRes = await api.get('/users');
+        setUsers(usrRes.data.users || []);
+      }
+    } catch {
+      toast.error('Failed to load settings');
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
-    dashboardAPI
-      .getActivities({ mine: true, limit: 20 })
-      .then((r) => setActivities(r.data.activities || []))
-      .catch(() => {});
-    aiAPI
-      .listIdeas()
-      .then((r) => setSavedIdeas(r.data.ideas || []))
-      .catch(() => {});
-    authAPI
-      .getIntegrationStatus()
-      .then((r) => setStatus(r.data))
-      .catch(() => {});
-  }, []);
+    loadSettings();
+  }, [loadSettings]);
 
-  const handleProfileSave = async (e) => {
-    e.preventDefault();
-    setSaving(true);
+  const saveUserProfile = async (e) => {
+    e?.preventDefault();
     try {
-      const res = await authAPI.updateProfile(profile);
-      updateUserState(res.data.user);
-      toast.success('Profile updated');
+      await api.put('/auth/profile', profile);
+      await refreshUser();
+      toast.success('Profile preferences saved');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update profile');
-    } finally {
-      setSaving(false);
+      toast.error(err.response?.data?.message || 'Save failed');
     }
   };
 
-  const handlePasswordChange = async (e) => {
+  const changePassword = async (e) => {
     e.preventDefault();
-    if (passwords.newPassword !== passwords.confirmPassword) {
-      return toast.error('New passwords do not match');
-    }
-    setSaving(true);
     try {
-      await authAPI.changePassword({
-        currentPassword: passwords.currentPassword,
-        newPassword: passwords.newPassword,
-      });
-      setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      toast.success('Password updated successfully');
+      const { data } = await api.put('/auth/change-password', passwords);
+      toast.success(data.message);
+      setPasswords({ currentPassword: '', newPassword: '' });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update password');
-    } finally {
-      setSaving(false);
+      toast.error(err.response?.data?.message || 'Password update failed');
     }
   };
+
+  const saveAdminSettings = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/settings/admin', adminSettings);
+      toast.success('Admin workspace configuration saved');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save settings');
+    }
+  };
+
+  const createUser = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/users', newUser);
+      toast.success('User created');
+      setNewUser({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
+      loadSettings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not create user');
+    }
+  };
+
+  const toggleUserRole = async (u) => {
+    const nextRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
+    await api.patch(`/users/${u._id}`, { role: nextRole });
+    toast.success(`Role updated to ${nextRole}`);
+    loadSettings();
+  };
+
+  const deleteUser = async () => {
+    if (!deleteUserTarget) return;
+    try {
+      await api.delete(`/users/${deleteUserTarget._id}`);
+      toast.success('User deleted');
+      setDeleteUserTarget(null);
+      loadSettings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Delete failed');
+    }
+  };
+
+  const revokeSession = async (sid) => {
+    await api.delete(`/auth/sessions/${sid}`);
+    toast.success('Session revoked');
+    loadSettings();
+  };
+
+  const tabName = tabs[activeTab];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Settings &amp; Personal History</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Manage your account profile, security credentials, saved AI ideas, and personal activity.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Profile Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
-          <div className="flex items-center gap-2.5 mb-4">
-            <User className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">Profile Details</h2>
-            <StatusBadge value={user?.role} className="ml-auto" />
+    <div className="row g-3">
+      <div className="col-md-4 col-lg-3">
+        <div className="gp-card p-3">
+          <div className="small fw-bold text-uppercase text-muted mb-2">
+            {isAdmin ? 'Admin Settings (9)' : 'User Settings (5)'}
           </div>
-          <form onSubmit={handleProfileSave} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-              <input
-                required
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-              <input
-                disabled
-                value={user?.email || ''}
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Department</label>
-              <input
-                value={profile.department}
-                onChange={(e) => setProfile({ ...profile, department: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none"
-              />
-            </div>
+          {tabs.map((t, idx) => (
             <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl disabled:opacity-50"
+              key={t}
+              type="button"
+              className={`gp-tree-btn ${activeTab === idx ? 'active' : ''}`}
+              onClick={() => setActiveTab(idx)}
             >
-              Save Profile
+              {t}
             </button>
-          </form>
-        </div>
-
-        {/* Password Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
-          <div className="flex items-center gap-2.5 mb-4">
-            <Lock className="w-5 h-5 text-purple-600" />
-            <h2 className="text-base font-bold text-slate-900">Change Password</h2>
-          </div>
-          <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Current Password
-              </label>
-              <input
-                type="password"
-                required
-                value={passwords.currentPassword}
-                onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                New Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={passwords.newPassword}
-                onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={passwords.confirmPassword}
-                onChange={(e) => setPasswords({ ...passwords, confirmPassword: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-xl disabled:opacity-50"
-            >
-              Update Password
-            </button>
-          </form>
+          ))}
         </div>
       </div>
 
-      {/* Platform Integrations Status */}
-      {status && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
-          <div className="flex items-center gap-2.5 mb-4">
-            <Cpu className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">Platform Integrations</h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-            {[
-              { name: 'Cloud Storage (Cloudinary)', ok: status.cloudinaryConfigured, detail: status.storageMode },
-              { name: 'OpenAI API (Text & Vision)', ok: status.openaiConfigured, detail: status.openaiConfigured ? 'Connected' : 'API key missing in .env' },
-              { name: 'FFmpeg Video Frame Extractor', ok: status.ffmpegAvailable, detail: status.ffmpegAvailable ? 'Ready' : 'Not available' },
-            ].map((item) => (
-              <div key={item.name} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-                {item.ok ? (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                )}
-                <div>
-                  <p className="font-semibold text-slate-900">{item.name}</p>
-                  <p className="text-xs text-slate-500 mt-0.5 capitalize">{item.detail}</p>
+      <div className="col-md-8 col-lg-9">
+        <div className="gp-card p-3 p-md-4">
+          <h5 className="fw-bold mb-3">{tabName}</h5>
+
+          {/* USER TABS */}
+          {tabName === 'Personal Profile' && (
+            <form className="row g-3" onSubmit={saveUserProfile}>
+              <div className="col-md-6"><label className="form-label small fw-semibold">Full Name</label><input className="form-control form-control-sm" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></div>
+              <div className="col-md-6"><label className="form-label small fw-semibold">Department</label><input className="form-control form-control-sm" value={profile.department} onChange={(e) => setProfile({ ...profile, department: e.target.value })} /></div>
+              <div className="col-md-6"><label className="form-label small fw-semibold">Job Title</label><input className="form-control form-control-sm" value={profile.jobTitle} onChange={(e) => setProfile({ ...profile, jobTitle: e.target.value })} /></div>
+              <div className="col-md-6"><label className="form-label small fw-semibold">Phone</label><input className="form-control form-control-sm" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></div>
+              <div className="col-12"><button type="submit" className="btn btn-sm btn-gp-primary"><Save size={14} className="me-1" />Save Profile</button></div>
+            </form>
+          )}
+
+          {tabName === 'Change Password' && (
+            <form className="d-flex flex-column gap-3" style={{ maxWidth: 420 }} onSubmit={changePassword}>
+              <div><label className="form-label small fw-semibold">Current Password</label><input type="password" className="form-control form-control-sm" value={passwords.currentPassword} onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })} required /></div>
+              <div><label className="form-label small fw-semibold">New Password (min 8 chars)</label><input type="password" className="form-control form-control-sm" minLength={8} value={passwords.newPassword} onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })} required /></div>
+              <button type="submit" className="btn btn-sm btn-gp-primary align-self-start">Update Password</button>
+            </form>
+          )}
+
+          {tabName === 'Notification Preferences' && (
+            <form className="d-flex flex-column gap-2" onSubmit={saveUserProfile}>
+              {['projectAssignments', 'fileUploads', 'clientUpdates', 'deadlines', 'securityAlerts'].map((k) => (
+                <label key={k} className="form-check">
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={Boolean(profile.notificationPreferences?.[k])}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        notificationPreferences: { ...profile.notificationPreferences, [k]: e.target.checked },
+                      })
+                    }
+                  />
+                  <span className="form-check-label small text-capitalize">{k.replace(/([A-Z])/g, ' $1')}</span>
+                </label>
+              ))}
+              <button type="submit" className="btn btn-sm btn-gp-primary align-self-start mt-2">Save Notification Preferences</button>
+            </form>
+          )}
+
+          {tabName === 'Theme Selection' && (
+            <div className="d-flex gap-3">
+              <button type="button" className={`btn ${theme === 'light' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => toggleTheme('light')}>
+                <Sun size={16} className="me-1" /> Light Mode
+              </button>
+              <button type="button" className={`btn ${theme === 'dark' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => toggleTheme('dark')}>
+                <Moon size={16} className="me-1" /> Dark Mode
+              </button>
+            </div>
+          )}
+
+          {/* ADMIN TABS */}
+          {tabName === 'User Management' && isAdmin && (
+            <div className="d-flex flex-column gap-3">
+              <form className="row g-2 p-3 rounded border" onSubmit={createUser}>
+                <div className="col-md-3"><input className="form-control form-control-sm" placeholder="Full Name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required /></div>
+                <div className="col-md-3"><input type="email" className="form-control form-control-sm" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required /></div>
+                <div className="col-md-2"><input type="password" className="form-control form-control-sm" placeholder="Password" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
+                <div className="col-md-2">
+                  <select className="form-select form-select-sm" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
                 </div>
+                <div className="col-md-2">
+                  <button type="submit" className="btn btn-sm btn-gp-primary w-100"><Plus size={14} /> Add User</button>
+                </div>
+              </form>
+
+              <div className="table-responsive">
+                <table className="table table-sm align-middle mb-0">
+                  <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th className="text-end">Actions</th></tr></thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u._id}>
+                        <td className="font-mono small">{u.userCode}</td>
+                        <td className="small fw-semibold">{u.name}</td>
+                        <td className="small">{u.email}</td>
+                        <td><span className="badge bg-primary-subtle text-primary">{u.role}</span></td>
+                        <td><StatusBadge status={u.isActive ? 'Active' : 'Inactive'} /></td>
+                        <td className="text-end">
+                          <div className="btn-group btn-group-sm">
+                            <button type="button" className="btn btn-outline-secondary" onClick={() => toggleUserRole(u)}>
+                              Switch Role
+                            </button>
+                            <button type="button" className="btn btn-outline-danger" onClick={() => setDeleteUserTarget(u)}>
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Personal Activity & Saved AI Ideas */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Clock className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">Personal Activity History</h2>
-          </div>
-          <div className="space-y-2.5 max-h-80 overflow-y-auto">
-            {activities.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-8">No activity recorded yet.</p>
-            ) : (
-              activities.map((a) => (
-                <div key={a._id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm">
-                  <p className="font-medium text-slate-800">{a.action}</p>
-                  {a.details && <p className="text-xs text-slate-500 mt-0.5">{a.details}</p>}
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    {new Date(a.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+          {tabName === 'API Key Manager' && isAdmin && (
+            <div>
+              <p className="small text-muted">Manage encrypted Gemini / LLM provider keys, connection health, priority order, and automatic quota failover.</p>
+              <Link to="/admin/api-keys" className="btn btn-sm btn-gp-primary">
+                <KeyRound size={15} className="me-1" /> Open API Key Manager
+              </Link>
+            </div>
+          )}
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Bookmark className="w-5 h-5 text-purple-600" />
-            <h2 className="text-base font-bold text-slate-900">Saved AI Ideas ({savedIdeas.length})</h2>
-          </div>
-          <div className="space-y-2.5 max-h-80 overflow-y-auto">
-            {savedIdeas.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-8">No saved AI ideas yet.</p>
-            ) : (
-              savedIdeas.map((idea) => (
-                <div key={idea._id} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <p className="text-sm font-semibold text-slate-900">{idea.title}</p>
-                  <p className="text-xs text-slate-600 mt-1 line-clamp-3">{idea.content}</p>
-                  <p className="text-[11px] text-indigo-600 mt-1.5">
-                    {idea.project?.name ? `Project: ${idea.project.name}` : ''}
-                    {idea.client?.companyName ? ` • Client: ${idea.client.companyName}` : ''}
-                  </p>
-                </div>
-              ))
+          {['General Settings', 'Security Settings', 'File Storage Settings', 'Notification Settings', 'Audit Log Configuration', 'System Preferences'].includes(tabName) &&
+            isAdmin &&
+            adminSettings && (
+              <form className="d-flex flex-column gap-3" onSubmit={saveAdminSettings}>
+                {tabName === 'General Settings' && (
+                  <div className="row g-3">
+                    <div className="col-md-6"><label className="form-label small fw-semibold">Workspace Name</label><input className="form-control form-control-sm" value={adminSettings.general?.workspaceName || ''} onChange={(e) => setAdminSettings({ ...adminSettings, general: { ...adminSettings.general, workspaceName: e.target.value } })} /></div>
+                    <div className="col-md-6"><label className="form-label small fw-semibold">Support Email</label><input className="form-control form-control-sm" value={adminSettings.general?.supportEmail || ''} onChange={(e) => setAdminSettings({ ...adminSettings, general: { ...adminSettings.general, supportEmail: e.target.value } })} /></div>
+                    <div className="col-12"><label className="form-label small fw-semibold">Tagline</label><input className="form-control form-control-sm" value={adminSettings.general?.tagline || ''} onChange={(e) => setAdminSettings({ ...adminSettings, general: { ...adminSettings.general, tagline: e.target.value } })} /></div>
+                  </div>
+                )}
+
+                {tabName === 'Security Settings' && (
+                  <div className="row g-3">
+                    <div className="col-md-4"><label className="form-label small fw-semibold">Max Failed Logins</label><input type="number" className="form-control form-control-sm" value={adminSettings.security?.maxFailedLogins || 5} onChange={(e) => setAdminSettings({ ...adminSettings, security: { ...adminSettings.security, maxFailedLogins: Number(e.target.value) } })} /></div>
+                    <div className="col-md-4"><label className="form-label small fw-semibold">Lockout Minutes</label><input type="number" className="form-control form-control-sm" value={adminSettings.security?.lockoutMinutes || 15} onChange={(e) => setAdminSettings({ ...adminSettings, security: { ...adminSettings.security, lockoutMinutes: Number(e.target.value) } })} /></div>
+                    <div className="col-md-4"><label className="form-label small fw-semibold">Session Timeout (hrs)</label><input type="number" className="form-control form-control-sm" value={adminSettings.security?.sessionTimeoutHours || 24} onChange={(e) => setAdminSettings({ ...adminSettings, security: { ...adminSettings.security, sessionTimeoutHours: Number(e.target.value) } })} /></div>
+                  </div>
+                )}
+
+                {tabName === 'File Storage Settings' && (
+                  <div className="row g-3">
+                    <div className="col-md-6">
+                      <label className="form-label small fw-semibold">Storage Provider</label>
+                      <select className="form-select form-select-sm" value={adminSettings.storage?.provider || 'local'} onChange={(e) => setAdminSettings({ ...adminSettings, storage: { ...adminSettings.storage, provider: e.target.value } })}>
+                        <option value="local">Secure Local Storage (Dev)</option>
+                        <option value="cloudinary">Cloudinary Cloud Storage (Prod)</option>
+                      </select>
+                    </div>
+                    <div className="col-md-6">
+                      <label className="form-label small fw-semibold">Max File Size (MB)</label>
+                      <input type="number" className="form-control form-control-sm" value={adminSettings.storage?.maxFileSizeMb || 25} onChange={(e) => setAdminSettings({ ...adminSettings, storage: { ...adminSettings.storage, maxFileSizeMb: Number(e.target.value) } })} />
+                    </div>
+                  </div>
+                )}
+
+                {tabName === 'Notification Settings' && (
+                  <div className="d-flex flex-column gap-2">
+                    {['enableSecurityAlerts', 'enableFailoverAlerts', 'enableDeadlineReminders'].map((k) => (
+                      <label key={k} className="form-check">
+                        <input type="checkbox" className="form-check-input" checked={Boolean(adminSettings.notifications?.[k])} onChange={(e) => setAdminSettings({ ...adminSettings, notifications: { ...adminSettings.notifications, [k]: e.target.checked } })} />
+                        <span className="form-check-label small">{k}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {tabName === 'Audit Log Configuration' && (
+                  <div className="row g-3">
+                    <div className="col-md-6"><label className="form-label small fw-semibold">Audit Retention (Days)</label><input type="number" className="form-control form-control-sm" value={adminSettings.audit?.retentionDays || 365} onChange={(e) => setAdminSettings({ ...adminSettings, audit: { ...adminSettings.audit, retentionDays: Number(e.target.value) } })} /></div>
+                    <div className="col-md-6 d-flex align-items-end">
+                      <label className="form-check">
+                        <input type="checkbox" className="form-check-input" checked={Boolean(adminSettings.audit?.alertOnUnknownIp)} onChange={(e) => setAdminSettings({ ...adminSettings, audit: { ...adminSettings.audit, alertOnUnknownIp: e.target.checked } })} />
+                        <span className="form-check-label small">Alert Admins on Unknown Login IP</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {tabName === 'System Preferences' && (
+                  <div className="d-flex gap-3">
+                    <button type="button" className={`btn btn-sm ${theme === 'light' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => toggleTheme('light')}>
+                      <Sun size={15} className="me-1" /> Light Mode
+                    </button>
+                    <button type="button" className={`btn btn-sm ${theme === 'dark' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => toggleTheme('dark')}>
+                      <Moon size={15} className="me-1" /> Dark Mode
+                    </button>
+                  </div>
+                )}
+
+                <button type="submit" className="btn btn-sm btn-gp-primary align-self-start">
+                  <Save size={14} className="me-1" /> Save Settings
+                </button>
+              </form>
             )}
-          </div>
+
+          {tabName === 'Session Management' && (
+            <div className="table-responsive">
+              <table className="table table-sm align-middle mb-0">
+                <thead><tr><th>User</th><th>IP Address</th><th>Device</th><th>Status</th><th>Last Activity</th><th className="text-end">Action</th></tr></thead>
+                <tbody>
+                  {sessions.map((s) => (
+                    <tr key={s._id}>
+                      <td className="small fw-semibold">{s.user?.name || user?.name}</td>
+                      <td className="font-mono small">{s.ipAddress}</td>
+                      <td className="small text-muted">{s.deviceLabel}</td>
+                      <td>
+                        <StatusBadge status={s.isActive ? 'Active' : 'Inactive'} />
+                        {s.sessionId === currentSessionId && <span className="badge bg-info-subtle text-info ms-1">Current</span>}
+                      </td>
+                      <td className="small text-muted">{new Date(s.lastActivityAt).toLocaleString()}</td>
+                      <td className="text-end">
+                        {s.isActive && (
+                          <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => revokeSession(s.sessionId)}>
+                            Revoke
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
+
+      <ConfirmModal
+        show={Boolean(deleteUserTarget)}
+        title="Delete User Account"
+        message={`Delete ${deleteUserTarget?.name} (${deleteUserTarget?.email})?`}
+        confirmText="Delete User"
+        onConfirm={deleteUser}
+        onCancel={() => setDeleteUserTarget(null)}
+      />
     </div>
   );
 }

@@ -1,85 +1,98 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { authAPI } from '../services/api';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import api from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('workspace_ai_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [sessionId, setSessionId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [theme, setTheme] = useState(() => localStorage.getItem('gp_theme') || 'light');
 
-  const refreshUser = useCallback(async () => {
-    const token = localStorage.getItem('workspace_ai_token');
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('gp_theme', theme);
+  }, [theme]);
+
+  const fetchMe = async () => {
     try {
-      const res = await authAPI.me();
-      setUser(res.data.user);
-      localStorage.setItem('workspace_ai_user', JSON.stringify(res.data.user));
+      const { data } = await api.get('/auth/me');
+      setUser(data.user);
+      setSessionId(data.sessionId);
+      if (data.user?.themePreference) {
+        setTheme(data.user.themePreference);
+      }
     } catch {
-      localStorage.removeItem('workspace_ai_token');
-      localStorage.removeItem('workspace_ai_user');
       setUser(null);
+      localStorage.removeItem('gp_token');
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    fetchMe();
+    const onUnauthorized = () => {
+      setUser(null);
+    };
+    window.addEventListener('gp:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('gp:unauthorized', onUnauthorized);
+  }, []);
 
-  const login = async (email, password) => {
-    const res = await authAPI.login({ email, password });
-    const { token, user: loggedInUser } = res.data;
-    localStorage.setItem('workspace_ai_token', token);
-    localStorage.setItem('workspace_ai_user', JSON.stringify(loggedInUser));
-    setUser(loggedInUser);
-    return loggedInUser;
+  const login = async ({ email, password, rememberMe }) => {
+    const { data } = await api.post('/auth/login', { email, password, rememberMe });
+    if (data.token) localStorage.setItem('gp_token', data.token);
+    setUser(data.user);
+    setSessionId(data.sessionId);
+    if (data.user?.themePreference) setTheme(data.user.themePreference);
+    return data.user;
+  };
+
+  const register = async ({ name, email, password, department }) => {
+    const { data } = await api.post('/auth/register', { name, email, password, department });
+    return data;
   };
 
   const logout = async () => {
     try {
-      await authAPI.logout();
+      await api.post('/auth/logout');
     } catch {
-      // ignore network errors on logout
-    } finally {
-      localStorage.removeItem('workspace_ai_token');
-      localStorage.removeItem('workspace_ai_user');
-      setUser(null);
+      // ignore
+    }
+    localStorage.removeItem('gp_token');
+    setUser(null);
+    setSessionId(null);
+  };
+
+  const toggleTheme = async (forcedTheme = null) => {
+    const next = forcedTheme || (theme === 'light' ? 'dark' : 'light');
+    setTheme(next);
+    if (user) {
+      api.put('/auth/profile', { themePreference: next }).catch(() => {});
     }
   };
 
-  const updateUserState = (updatedUser) => {
-    setUser(updatedUser);
-    localStorage.setItem('workspace_ai_user', JSON.stringify(updatedUser));
-  };
-
-  const value = {
-    user,
-    loading,
-    isAuthenticated: !!user,
-    isAdmin: user?.role === 'admin',
-    login,
-    logout,
-    refreshUser,
-    updateUserState,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        sessionId,
+        loading,
+        isAuthenticated: Boolean(user),
+        isAdmin: user?.role === 'ADMIN',
+        theme,
+        toggleTheme,
+        login,
+        register,
+        logout,
+        refreshUser: fetchMe,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
-  return ctx;
+  return useContext(AuthContext);
 }

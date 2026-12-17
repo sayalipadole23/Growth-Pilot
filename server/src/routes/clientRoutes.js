@@ -1,56 +1,51 @@
+import path from 'node:path';
 import express from 'express';
+import { body } from 'express-validator';
 import Client from '../models/Client.js';
 import ClientRequirement from '../models/ClientRequirement.js';
 import Folder from '../models/Folder.js';
 import File from '../models/File.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { upload } from '../middleware/upload.js';
-import { getYearMonth } from '../utils/dateHelpers.js';
-import { logActivity, createNotification } from '../utils/activityLogger.js';
-import { storeUploadedFile, removeStoredFile } from '../services/storageService.js';
+import Project from '../models/Project.js';
+import ProjectMember from '../models/ProjectMember.js';
+import MonthlyRecord from '../models/MonthlyRecord.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { validateRequest } from '../middleware/validate.js';
+import { uploadMiddleware } from '../middleware/upload.js';
+import { saveUploadedFile } from '../services/storageService.js';
+import { recordAudit } from '../utils/auditLogger.js';
+import { notifyUsers } from '../services/notificationService.js';
 
 const router = express.Router();
-router.use(authenticate);
+router.use(requireAuth);
 
-const CLIENT_SUBFOLDERS = [
-  'Client Details',
-  'Requirements',
-  'Reference Files',
-  'Project Files',
-  'Final Deliverables',
-  'Feedback',
-];
+const CLIENT_SUBFOLDERS = ['Requirements', 'Reference Files', 'Deliverables'];
 
-function canAccessClient(user, client) {
-  if (user.role === 'admin') return true;
-  return String(client.assignedTo?._id || client.assignedTo) === String(user._id);
+function canViewClient(user, client) {
+  if (user.role === 'ADMIN') return true;
+  return client.assignedUsers?.some((id) => String(id) === String(user._id));
 }
 
 router.get('/', async (req, res, next) => {
   try {
-    const isAdmin = req.user.role === 'admin';
-    const { search, status } = req.query;
-    const filter = isAdmin ? {} : { assignedTo: req.user._id };
-
-    if (status && status !== 'All') filter.status = status;
+    const { search = '', status = '', category = '' } = req.query;
+    const filter = {};
+    if (req.user.role !== 'ADMIN') {
+      filter.assignedUsers = req.user._id;
+    }
+    if (status) filter.status = status;
+    if (category) filter.projectCategory = category;
     if (search) {
-      const rx = new RegExp(search, 'i');
-      filter.$and = [
-        ...(filter.$and || []),
-        {
-          $or: [
-            { companyName: rx },
-            { contactPerson: rx },
-            { businessCategory: rx },
-            { projectType: rx },
-          ],
-        },
+      filter.$or = [
+        { clientName: new RegExp(search, 'i') },
+        { companyName: new RegExp(search, 'i') },
+        { projectName: new RegExp(search, 'i') },
+        { clientCode: new RegExp(search, 'i') },
       ];
     }
 
     const clients = await Client.find(filter)
-      .populate('assignedTo', 'name email')
-      .sort({ createdAt: -1 });
+      .populate('assignedUsers', 'name email userCode role')
+      .sort({ updatedAt: -1 });
     res.json({ clients });
   } catch (err) {
     next(err);
@@ -60,241 +55,217 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id)
-      .populate('assignedTo', 'name email role')
-      .populate('createdBy', 'name')
-      .populate('communicationHistory.author', 'name')
-      .populate('feedbackHistory.author', 'name');
-
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied for this client' });
+      .populate('assignedUsers', 'name email userCode role')
+      .populate('linkedProject', 'name status progress');
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+    if (!canViewClient(req.user, client)) {
+      return res.status(403).json({ message: 'Forbidden: you are not assigned to this client.' });
     }
 
-    const [requirements, files, folders] = await Promise.all([
+    const [requirements, files] = await Promise.all([
       ClientRequirement.find({ client: client._id })
-        .populate('assignedTo', 'name')
+        .populate('assignedTo', 'name email userCode')
         .sort({ createdAt: -1 }),
-      File.find({ client: client._id }).populate('uploadedBy', 'name').sort({ createdAt: -1 }),
-      Folder.find({ client: client._id }).sort({ name: 1 }),
+      File.find({ client: client._id })
+        .populate('uploadedBy', 'name userCode')
+        .sort({ createdAt: -1 }),
     ]);
 
-    res.json({
-      client: {
-        ...client.toObject(),
-        requirements,
-        files,
-        folders,
-      },
-    });
+    res.json({ client, requirements, files });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/', requireAdmin, upload.array('referenceDocuments', 10), async (req, res, next) => {
-  try {
-    const {
-      companyName,
-      contactPerson,
-      email,
-      phone,
-      website,
-      businessCategory,
-      projectType,
-      initialRequirements,
-      budget,
-      deadline,
-      referenceLinks,
-      additionalNotes,
-      assignedTo,
-      status,
-    } = req.body;
+router.post(
+  '/',
+  requireAdmin,
+  [
+    body('clientName').trim().notEmpty().withMessage('Client name is required'),
+    body('companyName').trim().notEmpty().withMessage('Company name is required'),
+    body('email').isEmail().normalizeEmail().withMessage('Valid client email is required'),
+    body('projectName').trim().notEmpty().withMessage('Project name is required'),
+  ],
+  validateRequest,
+  async (req, res, next) => {
+    try {
+      const {
+        clientName,
+        companyName,
+        email,
+        phoneNumber,
+        website,
+        projectName,
+        projectDescription,
+        projectCategory,
+        budget,
+        expectedDeadline,
+        requiredTechnologies = [],
+        status = 'New',
+        assignedUsers = [],
+        workDate = new Date().toISOString(),
+      } = req.body;
 
-    if (!companyName?.trim() || !contactPerson?.trim() || !email?.trim()) {
-      return res.status(400).json({ message: 'Company name, contact person, and email are required' });
-    }
+      const techArray = Array.isArray(requiredTechnologies)
+        ? requiredTechnologies
+        : String(requiredTechnologies)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
 
-    const { year, month } = getYearMonth();
-    const linksArray = referenceLinks
-      ? String(referenceLinks)
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
+      const client = await Client.create({
+        clientName,
+        companyName,
+        email,
+        phoneNumber: phoneNumber || '',
+        website: website || '',
+        projectName,
+        projectDescription: projectDescription || '',
+        projectCategory: projectCategory || 'Web Application',
+        budget: Number(budget) || 0,
+        expectedDeadline: expectedDeadline || null,
+        requiredTechnologies: techArray,
+        status,
+        assignedUsers,
+        createdBy: req.user._id,
+        workDate: new Date(workDate),
+        history: [{ action: 'Client onboarded into GROWTHPILOT', actorName: req.user.name }],
+      });
 
-    const client = await Client.create({
-      companyName: companyName.trim(),
-      contactPerson: contactPerson.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone || '',
-      website: website || '',
-      businessCategory: businessCategory || '',
-      projectType: projectType || '',
-      budget: budget || '',
-      deadline: deadline ? new Date(deadline) : null,
-      referenceLinks: linksArray,
-      additionalNotes: additionalNotes || '',
-      status: status || 'New',
-      assignedTo: assignedTo || null,
-      createdBy: req.user._id,
-      onboardedYear: year,
-      onboardedMonth: month,
-    });
-
-    // Create root client folder and 6 structured subfolders
-    const rootFolder = await Folder.create({
-      name: client.companyName,
-      scope: 'clients',
-      path: `Clients/${client.companyName}`,
-      client: client._id,
-      createdBy: req.user._id,
-    });
-    client.rootFolder = rootFolder._id;
-    await client.save();
-
-    const subfolderDocs = {};
-    for (const subName of CLIENT_SUBFOLDERS) {
-      const sub = await Folder.create({
-        name: subName,
-        scope: 'clients',
-        path: `Clients/${client.companyName}/${subName}`,
-        parentFolder: rootFolder._id,
+      // Create Client Workspace folder + 3 subfolders
+      const clientRootFolder = await Folder.create({
+        name: `${companyName} - ${projectName}`,
+        section: 'Client Workspace',
+        parent: null,
         client: client._id,
+        owner: req.user._id,
+        assignedUsers,
+      });
+
+      await Folder.insertMany(
+        CLIENT_SUBFOLDERS.map((sub) => ({
+          name: sub,
+          section: 'Client Workspace',
+          parent: clientRootFolder._id,
+          client: client._id,
+          owner: req.user._id,
+          assignedUsers,
+        }))
+      );
+
+      // Create linked Project & assign members
+      const project = await Project.create({
+        name: projectName,
+        description: projectDescription || `Client project for ${companyName}`,
+        status: status === 'Completed' ? 'Completed' : status === 'In Progress' ? 'In Progress' : 'Pending',
+        owner: req.user._id,
+        client: client._id,
+        deadline: expectedDeadline || null,
+        workDate: new Date(workDate),
+      });
+
+      await ProjectMember.create({ project: project._id, user: req.user._id, accessRole: 'OWNER', assignedBy: req.user._id });
+      for (const uid of assignedUsers) {
+        if (String(uid) !== String(req.user._id)) {
+          await ProjectMember.findOneAndUpdate(
+            { project: project._id, user: uid },
+            { $setOnInsert: { project: project._id, user: uid, accessRole: 'EDITOR', assignedBy: req.user._id } },
+            { upsert: true }
+          );
+        }
+      }
+
+      client.rootFolder = clientRootFolder._id;
+      client.linkedProject = project._id;
+      await client.save();
+
+      await MonthlyRecord.create({
+        recordType: 'CLIENT_ACTIVITY',
+        title: `Client Onboarded: ${companyName}`,
+        summary: `Project "${projectName}" created for ${clientName}`,
+        workDate: new Date(workDate),
+        client: client._id,
+        project: project._id,
         createdBy: req.user._id,
       });
-      subfolderDocs[subName] = sub;
-    }
 
-    // Create initial ClientRequirements from multiline input
-    if (initialRequirements?.trim()) {
-      const lines = initialRequirements
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      for (const line of lines) {
-        await ClientRequirement.create({
-          client: client._id,
-          title: line,
-          priority: 'Medium',
-          status: 'Pending',
-          assignedTo: assignedTo || null,
-          createdBy: req.user._id,
+      if (assignedUsers.length) {
+        await notifyUsers({
+          recipientIds: assignedUsers,
+          senderId: req.user._id,
+          type: 'PROJECT_ASSIGNED',
+          title: `Assigned to Client: ${companyName}`,
+          message: `You were assigned to client project "${projectName}".`,
+          link: '/clients',
         });
       }
-    }
 
-    // Store uploaded reference documents in Reference Files subfolder
-    for (const f of req.files || []) {
-      const stored = await storeUploadedFile(f, `workspace-ai/clients/${client._id}/reference-files`);
-      await File.create({
-        originalName: f.originalname,
-        mimeType: f.mimetype,
-        size: f.size,
-        url: stored.url,
-        publicId: stored.publicId,
-        storageProvider: stored.storageProvider,
-        client: client._id,
-        folder: subfolderDocs['Reference Files']?._id || rootFolder._id,
-        clientSubfolder: 'Reference Files',
-        uploadedBy: req.user._id,
-        year,
-        month,
+      await recordAudit({
+        req,
+        user: req.user,
+        category: 'ADMIN_ACTIVITY',
+        activityType: 'CLIENT_ONBOARDED',
+        description: `Admin onboarded client "${companyName}" (${projectName})`,
+        status: 'SUCCESS',
       });
+
+      res.status(201).json({ client });
+    } catch (err) {
+      next(err);
     }
-
-    if (assignedTo && String(assignedTo) !== String(req.user._id)) {
-      await createNotification({
-        recipient: assignedTo,
-        sender: req.user._id,
-        type: 'client_onboarding',
-        title: 'New Client Assigned',
-        message: `Client "${client.companyName}" has been onboarded and assigned to you.`,
-        link: `/clients?client=${client._id}`,
-      });
-    }
-
-    await logActivity({
-      userId: req.user._id,
-      action: `onboarded client "${client.companyName}"`,
-      entityType: 'client',
-      entityId: client._id,
-      details: `${month} ${year}`,
-    });
-
-    res.status(201).json({ client });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
-router.put('/:id', async (req, res, next) => {
+router.patch('/:id', async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied' });
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+    if (!canViewClient(req.user, client)) return res.status(403).json({ message: 'Forbidden' });
+
+    const { status, progress, assignedUsers, expectedDeadline, budget, projectDescription } = req.body;
+    const changes = [];
+    if (status !== undefined && status !== client.status) {
+      changes.push(`Status: ${client.status} -> ${status}`);
+      client.status = status;
+    }
+    if (progress !== undefined) {
+      client.progress = Number(progress);
+      changes.push(`Progress: ${client.progress}%`);
+    }
+    if (expectedDeadline !== undefined) client.expectedDeadline = expectedDeadline;
+    if (budget !== undefined) client.budget = Number(budget);
+    if (projectDescription !== undefined) client.projectDescription = projectDescription;
+
+    if (Array.isArray(assignedUsers) && req.user.role === 'ADMIN') {
+      client.assignedUsers = assignedUsers;
+      await Folder.updateMany({ client: client._id }, { assignedUsers });
+      if (client.linkedProject) {
+        for (const uid of assignedUsers) {
+          await ProjectMember.findOneAndUpdate(
+            { project: client.linkedProject, user: uid },
+            { $setOnInsert: { project: client.linkedProject, user: uid, accessRole: 'EDITOR', assignedBy: req.user._id } },
+            { upsert: true }
+          );
+        }
+      }
+      changes.push('Updated assigned team members');
     }
 
-    const allowedFields =
-      req.user.role === 'admin'
-        ? ['status', 'progress', 'assignedTo', 'additionalNotes', 'budget', 'deadline']
-        : ['progress'];
-
-    allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        client[field] = req.body[field];
-      }
-    });
+    if (changes.length) {
+      client.history.unshift({ action: changes.join(' · '), actorName: req.user.name });
+    }
     await client.save();
 
-    const populated = await Client.findById(client._id)
-      .populate('assignedTo', 'name email role')
-      .populate('createdBy', 'name');
-    const [requirements, files, folders] = await Promise.all([
-      ClientRequirement.find({ client: client._id }).populate('assignedTo', 'name'),
-      File.find({ client: client._id }).populate('uploadedBy', 'name'),
-      Folder.find({ client: client._id }),
-    ]);
+    await recordAudit({
+      req,
+      user: req.user,
+      category: req.user.role === 'ADMIN' ? 'ADMIN_ACTIVITY' : 'USER_ACTIVITY',
+      activityType: 'CLIENT_UPDATED',
+      description: `Updated client ${client.companyName}: ${changes.join(', ') || 'details saved'}`,
+      status: 'SUCCESS',
+    });
 
-    res.json({ client: { ...populated.toObject(), requirements, files, folders } });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post('/:id/files', upload.array('files', 15), async (req, res, next) => {
-  try {
-    const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-
-    const subfolderName = req.body.subfolderName || 'Project Files';
-    const folder = await Folder.findOne({ client: client._id, name: subfolderName });
-    const { year, month } = getYearMonth();
-
-    const uploaded = [];
-    for (const f of req.files || []) {
-      const stored = await storeUploadedFile(f, `workspace-ai/clients/${client._id}/${subfolderName}`);
-      const doc = await File.create({
-        originalName: f.originalname,
-        mimeType: f.mimetype,
-        size: f.size,
-        url: stored.url,
-        publicId: stored.publicId,
-        storageProvider: stored.storageProvider,
-        client: client._id,
-        folder: folder?._id || client.rootFolder,
-        clientSubfolder: subfolderName,
-        uploadedBy: req.user._id,
-        year,
-        month,
-      });
-      uploaded.push(doc);
-    }
-
-    res.status(201).json({ files: uploaded });
+    res.json({ client });
   } catch (err) {
     next(err);
   }
@@ -303,31 +274,45 @@ router.post('/:id/files', upload.array('files', 15), async (req, res, next) => {
 router.post('/:id/requirements', async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+    if (!canViewClient(req.user, client)) return res.status(403).json({ message: 'Forbidden' });
+
+    const { title, description, priority = 'Medium', status = 'Pending', dueDate, assignedTo } = req.body;
+    if (!title?.trim()) return res.status(400).json({ message: 'Requirement title is required.' });
 
     const requirement = await ClientRequirement.create({
       client: client._id,
-      title: req.body.title,
-      description: req.body.description || '',
-      priority: req.body.priority || 'Medium',
-      status: 'Pending',
-      assignedTo: req.body.assignedTo || client.assignedTo || null,
+      title: title.trim(),
+      description: description || '',
+      priority,
+      status,
+      dueDate: dueDate || null,
+      assignedTo: assignedTo || null,
       createdBy: req.user._id,
     });
 
-    if (requirement.assignedTo && String(requirement.assignedTo) !== String(req.user._id)) {
-      await createNotification({
-        recipient: requirement.assignedTo,
-        sender: req.user._id,
-        type: 'requirement_update',
-        title: 'New Client Requirement',
-        message: `"${requirement.title}" added for ${client.companyName}.`,
-        link: `/clients?client=${client._id}`,
+    client.history.unshift({ action: `Added requirement: ${requirement.title}`, actorName: req.user.name });
+    await client.save();
+
+    if (client.assignedUsers?.length) {
+      await notifyUsers({
+        recipientIds: client.assignedUsers,
+        senderId: req.user._id,
+        type: 'CLIENT_REQUIREMENT',
+        title: `New Client Requirement (${client.companyName})`,
+        message: requirement.title,
+        link: '/clients',
       });
     }
+
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'USER_ACTIVITY',
+      activityType: 'CLIENT_REQUIREMENT_UPDATED',
+      description: `Added requirement "${requirement.title}" for ${client.companyName}`,
+      status: 'SUCCESS',
+    });
 
     res.status(201).json({ requirement });
   } catch (err) {
@@ -335,18 +320,34 @@ router.post('/:id/requirements', async (req, res, next) => {
   }
 });
 
-router.put('/requirements/:reqId', async (req, res, next) => {
+router.patch('/:id/requirements/:reqId', async (req, res, next) => {
   try {
-    const requirement = await ClientRequirement.findById(req.params.reqId).populate('client');
-    if (!requirement) return res.status(404).json({ message: 'Requirement not found' });
-    if (!canAccessClient(req.user, requirement.client)) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
+    const client = await Client.findById(req.params.id);
+    if (!client || !canViewClient(req.user, client)) return res.status(403).json({ message: 'Forbidden' });
 
-    if (req.body.status) requirement.status = req.body.status;
-    if (req.body.priority) requirement.priority = req.body.priority;
-    if (req.body.title) requirement.title = req.body.title;
+    const requirement = await ClientRequirement.findOne({ _id: req.params.reqId, client: client._id });
+    if (!requirement) return res.status(404).json({ message: 'Requirement not found.' });
+
+    if (req.body.status !== undefined) requirement.status = req.body.status;
+    if (req.body.priority !== undefined) requirement.priority = req.body.priority;
+    if (req.body.title !== undefined) requirement.title = req.body.title;
+    if (req.body.description !== undefined) requirement.description = req.body.description;
     await requirement.save();
+
+    client.history.unshift({
+      action: `Requirement "${requirement.title}" -> ${requirement.status}`,
+      actorName: req.user.name,
+    });
+    await client.save();
+
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'USER_ACTIVITY',
+      activityType: 'CLIENT_REQUIREMENT_UPDATED',
+      description: `Updated requirement "${requirement.title}" to ${requirement.status}`,
+      status: 'SUCCESS',
+    });
 
     res.json({ requirement });
   } catch (err) {
@@ -357,78 +358,80 @@ router.put('/requirements/:reqId', async (req, res, next) => {
 router.post('/:id/notes', async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied' });
+    if (!client || !canViewClient(req.user, client)) return res.status(403).json({ message: 'Forbidden' });
+
+    const { title, summary, meetingDate = new Date().toISOString() } = req.body;
+    if (!title?.trim() || !summary?.trim()) {
+      return res.status(400).json({ message: 'Meeting title and summary are required.' });
     }
 
-    client.communicationHistory.unshift({
-      type: req.body.type || 'Meeting Note',
-      content: req.body.content,
-      author: req.user._id,
+    client.meetingNotes.unshift({
+      title: title.trim(),
+      summary: summary.trim(),
+      meetingDate: new Date(meetingDate),
+      createdBy: req.user._id,
     });
+    client.history.unshift({ action: `Recorded meeting note: ${title}`, actorName: req.user.name });
     await client.save();
 
-    const populated = await Client.findById(client._id)
-      .populate('assignedTo', 'name email role')
-      .populate('createdBy', 'name');
-    const [requirements, files, folders] = await Promise.all([
-      ClientRequirement.find({ client: client._id }).populate('assignedTo', 'name'),
-      File.find({ client: client._id }).populate('uploadedBy', 'name'),
-      Folder.find({ client: client._id }),
-    ]);
+    await MonthlyRecord.create({
+      recordType: 'NOTE',
+      title: `Meeting Note (${client.companyName}): ${title}`,
+      summary,
+      workDate: new Date(meetingDate),
+      client: client._id,
+      createdBy: req.user._id,
+    });
 
-    res.status(201).json({ client: { ...populated.toObject(), requirements, files, folders } });
+    res.status(201).json({ meetingNotes: client.meetingNotes });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/:id/feedback', async (req, res, next) => {
+router.post('/:id/files', uploadMiddleware.array('files', 10), async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-    if (!canAccessClient(req.user, client)) {
-      return res.status(403).json({ message: 'Access denied' });
+    if (!client || !canViewClient(req.user, client)) return res.status(403).json({ message: 'Forbidden' });
+    if (!req.files?.length) return res.status(400).json({ message: 'No files selected.' });
+
+    const subfolderName = req.body.subfolder || 'Reference Files';
+    const targetFolder = await Folder.findOne({
+      client: client._id,
+      name: subfolderName,
+    });
+
+    const uploaded = [];
+    for (const f of req.files) {
+      const stored = await saveUploadedFile(f);
+      const ext = path.extname(f.originalname).toLowerCase().replace('.', '');
+      const doc = await File.create({
+        originalName: f.originalname,
+        storedName: stored.storedName,
+        mimeType: f.mimetype,
+        extension: ext,
+        size: f.size,
+        storageProvider: stored.storageProvider,
+        url: stored.url,
+        publicId: stored.publicId,
+        section: 'Client Workspace',
+        category: subfolderName,
+        folder: targetFolder?._id || client.rootFolder || null,
+        client: client._id,
+        project: client.linkedProject || null,
+        uploadedBy: req.user._id,
+        assignedUsers: client.assignedUsers,
+      });
+      uploaded.push(doc);
     }
 
-    client.feedbackHistory.unshift({
-      comment: req.body.comment,
-      revisionRequired: Boolean(req.body.revisionRequired),
-      author: req.user._id,
+    client.history.unshift({
+      action: `Uploaded ${uploaded.length} file(s) to ${subfolderName}`,
+      actorName: req.user.name,
     });
     await client.save();
 
-    const populated = await Client.findById(client._id)
-      .populate('assignedTo', 'name email role')
-      .populate('createdBy', 'name');
-    const [requirements, files, folders] = await Promise.all([
-      ClientRequirement.find({ client: client._id }).populate('assignedTo', 'name'),
-      File.find({ client: client._id }).populate('uploadedBy', 'name'),
-      Folder.find({ client: client._id }),
-    ]);
-
-    res.status(201).json({ client: { ...populated.toObject(), requirements, files, folders } });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.delete('/:id', requireAdmin, async (req, res, next) => {
-  try {
-    const client = await Client.findById(req.params.id);
-    if (!client) return res.status(404).json({ message: 'Client not found' });
-
-    const files = await File.find({ client: client._id });
-    for (const f of files) {
-      await removeStoredFile(f);
-    }
-    await File.deleteMany({ client: client._id });
-    await Folder.deleteMany({ client: client._id });
-    await ClientRequirement.deleteMany({ client: client._id });
-    await client.deleteOne();
-
-    res.json({ message: 'Client deleted' });
+    res.status(201).json({ files: uploaded });
   } catch (err) {
     next(err);
   }

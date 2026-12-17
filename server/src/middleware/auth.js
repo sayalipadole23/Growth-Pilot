@@ -1,34 +1,69 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import UserSession from '../models/UserSession.js';
+import { recordAudit } from '../utils/auditLogger.js';
 
 export function getJwtSecret() {
-  return process.env.JWT_SECRET || 'workspace-ai-dev-secret-change-in-production';
+  return process.env.JWT_SECRET || 'growthpilot-dev-jwt-secret-change-in-production';
 }
 
-export async function authenticate(req, res, next) {
+export function extractToken(req) {
+  if (req.cookies?.gp_token) return req.cookies.gp_token;
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return null;
+}
+
+export async function requireAuth(req, res, next) {
   try {
-    const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    const token = extractToken(req);
     if (!token) {
-      return res.status(401).json({ message: 'Authentication required' });
+      return res.status(401).json({ message: 'Authentication required. Please log in.' });
     }
 
-    const decoded = jwt.verify(token, getJwtSecret());
+    let decoded;
+    try {
+      decoded = jwt.verify(token, getJwtSecret());
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        await recordAudit({
+          req,
+          category: 'AUTH',
+          activityType: 'SESSION_EXPIRED',
+          description: 'JWT token expired during API request',
+          status: 'FAILURE',
+        });
+      }
+      return res.status(401).json({ message: 'Session expired or invalid token. Please log in again.' });
+    }
+
+    if (decoded.sessionId) {
+      const session = await UserSession.findOne({ sessionId: decoded.sessionId });
+      if (!session || !session.isActive || session.expiresAt < new Date()) {
+        return res.status(401).json({ message: 'Session has been revoked or expired. Please log in again.' });
+      }
+      session.lastActivityAt = new Date();
+      await session.save();
+      req.sessionId = session.sessionId;
+    }
+
     const user = await User.findById(decoded.id);
-    if (!user || user.isActive === false) {
-      return res.status(401).json({ message: 'User account inactive or not found' });
+    if (!user || !user.isActive) {
+      return res.status(401).json({ message: 'User account is disabled or does not exist.' });
     }
 
     req.user = user;
     next();
-  } catch {
-    return res.status(401).json({ message: 'Invalid or expired token' });
+  } catch (err) {
+    next(err);
   }
 }
 
 export function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Admin privileges required' });
+  if (!req.user || req.user.role !== 'ADMIN') {
+    return res.status(403).json({ message: 'Forbidden: Administrator permissions required.' });
   }
   next();
 }
