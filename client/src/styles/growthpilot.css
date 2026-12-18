@@ -402,3 +402,24 @@ body {
   background: var(--gp-surface-alt);
   font-size: 0.75rem;
 }
+
+@keyframes gpSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: gpSpin 0.8s linear infinite;
+}
+
+@keyframes gpShimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.55; }
+}
+
+.gp-skeleton {
+  background: var(--gp-surface-alt);
+  border-radius: 8px;
+  animation: gpShimmer 1.4s ease-in-out infinite;
+}

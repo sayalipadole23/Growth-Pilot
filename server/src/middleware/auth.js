@@ -40,12 +40,17 @@ export async function requireAuth(req, res, next) {
     }
 
     if (decoded.sessionId) {
-      const session = await UserSession.findOne({ sessionId: decoded.sessionId });
-      if (!session || !session.isActive || session.expiresAt < new Date()) {
+      const session = await UserSession.findOne({ sessionId: decoded.sessionId })
+        .select('sessionId isActive expiresAt lastActivityAt')
+        .lean();
+      const now = new Date();
+      if (!session || !session.isActive || session.expiresAt < now) {
         return res.status(401).json({ message: 'Session has been revoked or expired. Please log in again.' });
       }
-      session.lastActivityAt = new Date();
-      await session.save();
+      // Throttle session activity writes to at most once per 60s to avoid write contention on parallel requests
+      if (!session.lastActivityAt || now - new Date(session.lastActivityAt) > 60_000) {
+        UserSession.updateOne({ _id: session._id }, { $set: { lastActivityAt: now } }).catch(() => {});
+      }
       req.sessionId = session.sessionId;
     }
 
@@ -67,9 +72,9 @@ export async function requireAdmin(req, res, next) {
       req,
       user: req.user || null,
       category: 'SECURITY',
-      activityType: 'ACCESS_DENIED',
-      description: `Blocked non-admin access to ${req.method} ${req.originalUrl}`,
-      status: 'FAILURE',
+      activityType: 'UNAUTHORIZED_ADMIN_ACCESS',
+      description: `Blocked non-admin access attempt to ${req.method} ${req.originalUrl}`,
+      status: 'ALERT',
       isSuspicious: true,
     });
     return res.status(403).json({ message: 'Forbidden: Administrator permissions required.' });

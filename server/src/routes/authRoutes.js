@@ -137,7 +137,7 @@ router.post(
           user,
           category: 'AUTH',
           activityType: 'LOGIN_FAILED',
-          description: `Role mismatch login blocked: ${user.email} (${user.role}) tried ${expectedRole} portal`,
+          description: `Login blocked: selected ${expectedRole} portal for ${user.role} account (${user.email})`,
           status: 'FAILURE',
           isSuspicious: true,
         });
@@ -212,7 +212,7 @@ router.post(
           user,
           category: 'AUTH',
           activityType: 'LOGIN_FAILED',
-          description: `Role mismatch login blocked: ${user.email} (${user.role}) tried ${expectedRole} portal`,
+          description: `Login blocked: selected ${expectedRole} portal for ${user.role} account (${user.email})`,
           status: 'FAILURE',
           isSuspicious: true,
         });

@@ -18,7 +18,10 @@ router.get('/', async (req, res, next) => {
 
     if (category) filter.category = category;
     if (month) filter.month = Number(month);
-    if (search) filter.originalName = new RegExp(search, 'i');
+    if (search) {
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.originalName = new RegExp(escaped, 'i');
+    }
 
     if (req.user.role !== 'ADMIN') {
       filter.$or = [{ isPublicToUsers: true }, { assignedUsers: req.user._id }];
@@ -27,7 +30,8 @@ router.get('/', async (req, res, next) => {
     const resources = await File.find(filter)
       .populate('uploadedBy', 'name email userCode')
       .populate('assignedUsers', 'name email userCode')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.json({ resources });
   } catch (err) {
@@ -56,29 +60,32 @@ router.post('/', requireAdmin, uploadMiddleware.array('files', 10), async (req, 
     const folder = await Folder.findOne({ section: 'Admin Resources', name: category }) ||
       await Folder.findOne({ section: 'Admin Resources', parent: null });
 
-    const created = [];
-    for (const f of req.files) {
-      const stored = await saveUploadedFile(f);
-      const ext = path.extname(f.originalname).toLowerCase().replace('.', '');
-      const doc = await File.create({
-        originalName: f.originalname,
-        storedName: stored.storedName,
-        mimeType: f.mimetype,
-        extension: ext,
-        size: f.size,
-        storageProvider: stored.storageProvider,
-        url: stored.url,
-        publicId: stored.publicId,
-        section: 'Admin Resources',
-        category,
-        folder: folder?._id || null,
-        uploadedBy: req.user._id,
-        assignedUsers: parsedUsers,
-        isPublicToUsers: isPublicToUsers === 'true' || isPublicToUsers === true,
-        workDate: new Date(workDate),
-      });
-      created.push(doc);
-    }
+    const parsedWorkDate = new Date(workDate);
+    const publicFlag = isPublicToUsers === 'true' || isPublicToUsers === true;
+
+    const created = await Promise.all(
+      req.files.map(async (f) => {
+        const stored = await saveUploadedFile(f);
+        const ext = path.extname(f.originalname).toLowerCase().replace('.', '');
+        return File.create({
+          originalName: f.originalname,
+          storedName: stored.storedName,
+          mimeType: f.mimetype,
+          extension: ext,
+          size: f.size,
+          storageProvider: stored.storageProvider,
+          url: stored.url,
+          publicId: stored.publicId,
+          section: 'Admin Resources',
+          category,
+          folder: folder?._id || null,
+          uploadedBy: req.user._id,
+          assignedUsers: parsedUsers,
+          isPublicToUsers: publicFlag,
+          workDate: parsedWorkDate,
+        });
+      })
+    );
 
     if (parsedUsers.length) {
       await notifyUsers({

@@ -9,6 +9,7 @@ export default function ApiKeyManagerPage() {
   const [keys, setKeys] = useState([]);
   const [usageLogs, setUsageLogs] = useState([]);
   const [showAdd, setShowAdd] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [testingId, setTestingId] = useState(null);
 
@@ -41,6 +42,7 @@ export default function ApiKeyManagerPage() {
 
   const handleAddKey = async (e) => {
     e.preventDefault();
+    setSavingKey(true);
     try {
       await api.post('/api-keys', form);
       toast.success('Authorized API key encrypted & saved');
@@ -49,6 +51,8 @@ export default function ApiKeyManagerPage() {
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save API key');
+    } finally {
+      setSavingKey(false);
     }
   };
 
@@ -79,9 +83,12 @@ export default function ApiKeyManagerPage() {
     }
   };
 
-  const updatePriority = async (key, priority) => {
+  const updatePriority = async (key, rawPriority) => {
+    const num = Number(rawPriority);
+    if (!Number.isInteger(num) || num < 1 || num > 99 || num === key.priority) return;
     try {
-      await api.patch(`/api-keys/${key._id}`, { priority: Number(priority) });
+      await api.patch(`/api-keys/${key._id}`, { priority: num });
+      toast.success(`Priority updated to #${num}`);
       loadData();
     } catch {
       toast.error('Could not update priority');
@@ -122,9 +129,14 @@ export default function ApiKeyManagerPage() {
             Add your own authorized Gemini or LLM keys. Keys are AES-256-GCM encrypted at rest, never returned raw, and fail over automatically on quota limits.
           </p>
         </div>
-        <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowAdd(true)}>
-          <Plus size={15} className="me-1" /> Add New API Key
-        </button>
+        <div className="d-flex gap-2">
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={loadData} title="Refresh keys & logs">
+            <RefreshCw size={15} />
+          </button>
+          <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowAdd(true)}>
+            <Plus size={15} className="me-1" /> Add New API Key
+          </button>
+        </div>
       </div>
 
       <div className="gp-card p-3 p-md-4">
@@ -152,8 +164,15 @@ export default function ApiKeyManagerPage() {
                       min={1}
                       max={99}
                       className="form-control form-control-sm"
-                      value={k.priority}
-                      onChange={(e) => updatePriority(k, e.target.value)}
+                      defaultValue={k.priority}
+                      key={`${k._id}-${k.priority}`}
+                      onBlur={(e) => updatePriority(k, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          e.currentTarget.blur();
+                        }
+                      }}
                     />
                   </td>
                   <td className="small text-uppercase fw-semibold">{k.provider}</td>
@@ -279,7 +298,9 @@ export default function ApiKeyManagerPage() {
               </div>
               <div className="modal-footer border-0">
                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
-                <button type="submit" className="btn btn-sm btn-gp-primary">Encrypt &amp; Save Key</button>
+                <button type="submit" className="btn btn-sm btn-gp-primary" disabled={savingKey}>
+                  {savingKey ? 'Saving...' : 'Encrypt & Save Key'}
+                </button>
               </div>
             </form>
           </div>

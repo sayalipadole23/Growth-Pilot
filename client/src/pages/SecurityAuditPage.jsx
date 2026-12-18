@@ -1,8 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Lock, Shield, ShieldAlert } from 'lucide-react';
+import { Download, Lock, RefreshCw, RotateCcw, Shield, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import StatusBadge from '../components/StatusBadge';
+
+const INITIAL_FILTERS = {
+  userId: '',
+  userName: '',
+  userRole: '',
+  category: '',
+  activityType: '',
+  ipAddress: '',
+  status: '',
+  suspiciousOnly: false,
+  startDate: '',
+  endDate: '',
+  sortOrder: 'desc',
+  page: 1,
+};
 
 export default function SecurityAuditPage() {
   const [summary, setSummary] = useState({});
@@ -10,48 +25,102 @@ export default function SecurityAuditPage() {
   const [logs, setLogs] = useState([]);
   const [activityTypes, setActivityTypes] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [loadingLogs, setLoadingLogs] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [liveRefresh, setLiveRefresh] = useState(true);
 
-  const [filters, setFilters] = useState({
-    userId: '',
-    userName: '',
-    userRole: '',
-    category: '',
-    activityType: '',
-    ipAddress: '',
-    status: '',
-    startDate: '',
-    endDate: '',
-    sortOrder: 'desc',
-    page: 1,
-  });
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [debouncedFilters, setDebouncedFilters] = useState(INITIAL_FILTERS);
 
-  const loadAudit = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedFilters(filters);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [filters]);
+
+  const loadSummary = useCallback(async () => {
     try {
-      const [sumRes, logsRes] = await Promise.all([
-        api.get('/audit/summary'),
-        api.get('/audit/logs', { params: filters }),
-      ]);
+      const sumRes = await api.get('/audit/summary');
       setSummary(sumRes.data.summary || {});
       setPerAdminStats(sumRes.data.perAdminStats || []);
+    } catch {
+      // handled in loadLogs toast
+    }
+  }, []);
+
+  const loadLogs = useCallback(async () => {
+    setLoadingLogs(true);
+    try {
+      const params = { ...debouncedFilters };
+      if (!params.suspiciousOnly) delete params.suspiciousOnly;
+      const logsRes = await api.get('/audit/logs', { params });
       setLogs(logsRes.data.logs || []);
       setActivityTypes(logsRes.data.activityTypes || []);
       setPagination(logsRes.data.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load Security & Audit logs');
+    } finally {
+      setLoadingLogs(false);
     }
-  }, [filters]);
+  }, [debouncedFilters]);
 
   useEffect(() => {
-    loadAudit();
-  }, [loadAudit]);
+    loadSummary();
+  }, [loadSummary]);
 
-  const exportCsv = () => {
-    const params = new URLSearchParams();
-    Object.entries(filters).forEach(([k, v]) => {
-      if (v) params.append(k, v);
-    });
-    window.open(`/api/audit/export/csv?${params.toString()}`, '_blank');
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  // Live auto-refresh every 10s so every admin sees activity from all users/admins in real time
+  useEffect(() => {
+    if (!liveRefresh) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadSummary();
+        loadLogs();
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [liveRefresh, loadSummary, loadLogs]);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const params = {};
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== '' && v !== false) params[k] = v;
+      });
+      const res = await api.get('/audit/export/csv', { params, responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `growthpilot-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Audit CSV report downloaded');
+    } catch {
+      toast.error('Failed to export CSV report');
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const hasFilters = Boolean(
+    filters.userId ||
+    filters.userName ||
+    filters.userRole ||
+    filters.category ||
+    filters.activityType ||
+    filters.ipAddress ||
+    filters.status ||
+    filters.suspiciousOnly ||
+    filters.startDate ||
+    filters.endDate
+  );
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -62,12 +131,31 @@ export default function SecurityAuditPage() {
             <h4 className="fw-bold mb-0">Security &amp; Audit Center</h4>
           </div>
           <p className="small text-muted mb-0 mt-1">
-            Immutable server-side audit trail with IP tracking, device telemetry, suspicious login detection, and CSV reporting.
+            Global immutable audit trail of all user &amp; admin activity, IP tracking, suspicious login detection, and CSV reporting.
           </p>
         </div>
-        <button type="button" className="btn btn-sm btn-gp-primary" onClick={exportCsv}>
-          <Download size={15} className="me-1" /> Export CSV Report
-        </button>
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <button
+            type="button"
+            className={`btn btn-sm ${liveRefresh ? 'btn-success' : 'btn-outline-secondary'}`}
+            onClick={() => setLiveRefresh((v) => !v)}
+            title="Toggle 10-second live auto-refresh"
+          >
+            {liveRefresh ? '● Live (10s)' : 'Live Paused'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={() => { loadSummary(); loadLogs(); }}
+            disabled={loadingLogs}
+            title="Refresh audit data"
+          >
+            <RefreshCw size={15} />
+          </button>
+          <button type="button" className="btn btn-sm btn-gp-primary" onClick={exportCsv} disabled={exporting}>
+            <Download size={15} className="me-1" /> {exporting ? 'Exporting...' : 'Export CSV Report'}
+          </button>
+        </div>
       </div>
 
       {/* 6 Security KPI Cards */}
@@ -184,17 +272,35 @@ export default function SecurityAuditPage() {
             </select>
           </div>
           <div className="col-md-2">
+            <select className="form-select form-select-sm" value={filters.userRole} onChange={(e) => setFilters({ ...filters, userRole: e.target.value, page: 1 })}>
+              <option value="">All Roles</option>
+              <option value="ADMIN">ADMIN</option>
+              <option value="USER">USER</option>
+              <option value="GUEST">GUEST</option>
+            </select>
+          </div>
+          <div className="col-md-2">
+            <select className="form-select form-select-sm" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value, page: 1 })}>
+              <option value="">All Categories</option>
+              <option value="AUTH">AUTH</option>
+              <option value="USER_ACTIVITY">USER_ACTIVITY</option>
+              <option value="ADMIN_ACTIVITY">ADMIN_ACTIVITY</option>
+              <option value="SECURITY">SECURITY</option>
+              <option value="API">API</option>
+            </select>
+          </div>
+          <div className="col-md-2">
             <select className="form-select form-select-sm" value={filters.activityType} onChange={(e) => setFilters({ ...filters, activityType: e.target.value, page: 1 })}>
               <option value="">All Activities</option>
               {activityTypes.map((t) => <option key={t}>{t}</option>)}
             </select>
           </div>
-          <div className="col-md-1">
-            <input className="form-control form-control-sm" placeholder="IP" value={filters.ipAddress} onChange={(e) => setFilters({ ...filters, ipAddress: e.target.value, page: 1 })} />
+          <div className="col-md-2">
+            <input className="form-control form-control-sm" placeholder="IP Address" value={filters.ipAddress} onChange={(e) => setFilters({ ...filters, ipAddress: e.target.value, page: 1 })} />
           </div>
           <div className="col-md-2">
             <select className="form-select form-select-sm" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
-              <option value="">All Status</option>
+              <option value="">All Statuses</option>
               <option value="SUCCESS">SUCCESS</option>
               <option value="FAILURE">FAILURE</option>
               <option value="ALERT">ALERT</option>
@@ -203,6 +309,22 @@ export default function SecurityAuditPage() {
           <div className="col-md-3 d-flex gap-1">
             <input type="date" className="form-control form-control-sm" value={filters.startDate} onChange={(e) => setFilters({ ...filters, startDate: e.target.value, page: 1 })} />
             <input type="date" className="form-control form-control-sm" value={filters.endDate} onChange={(e) => setFilters({ ...filters, endDate: e.target.value, page: 1 })} />
+          </div>
+          <div className="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+            <label className="form-check small mb-0">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                checked={filters.suspiciousOnly}
+                onChange={(e) => setFilters({ ...filters, suspiciousOnly: e.target.checked, page: 1 })}
+              />
+              <span className="form-check-label fw-semibold text-danger">Suspicious activities only</span>
+            </label>
+            {hasFilters && (
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setFilters(INITIAL_FILTERS)}>
+                <RotateCcw size={13} className="me-1" /> Clear Filters
+              </button>
+            )}
           </div>
         </div>
       </div>

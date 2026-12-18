@@ -79,6 +79,7 @@ export default function App() {
               <Route path="repository" element={<RepositoryPage />} />
               <Route path="clients" element={<ClientsPage />} />
               <Route path="monthly" element={<MonthlyWorkspacePage />} />
+              <Route path="shared-resources" element={<AdminUploadsPage />} />
               <Route
                 path="admin/uploads"
                 element={

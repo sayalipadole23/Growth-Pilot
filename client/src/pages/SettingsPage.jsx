@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Moon, Plus, Save, Sun, Trash2 } from 'lucide-react';
+import { KeyRound, Moon, Plus, Save, Search, Sun, Trash2, Unlock, UserCheck, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -47,9 +47,26 @@ export default function SettingsPage() {
 
   // Admin settings & users
   const [adminSettings, setAdminSettings] = useState(null);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('');
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
+  const [creatingUser, setCreatingUser] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState(null);
+
+  const loadUsers = useCallback(async () => {
+    if (!isAdmin) return;
+    const usrRes = await api.get('/users');
+    setUsers(usrRes.data.users || []);
+  }, [isAdmin]);
+
+  const loadSessions = useCallback(async () => {
+    if (!isAdmin) return;
+    const sesRes = await api.get('/auth/sessions');
+    setSessions(sesRes.data.sessions || []);
+    setCurrentSessionId(sesRes.data.currentSessionId || '');
+  }, [isAdmin]);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -57,18 +74,12 @@ export default function SettingsPage() {
       setAdminSettings(setRes.data.settings);
 
       if (isAdmin) {
-        const [sesRes, usrRes] = await Promise.all([
-          api.get('/auth/sessions'),
-          api.get('/users'),
-        ]);
-        setSessions(sesRes.data.sessions || []);
-        setCurrentSessionId(sesRes.data.currentSessionId || '');
-        setUsers(usrRes.data.users || []);
+        await Promise.all([loadSessions(), loadUsers()]);
       }
     } catch {
       toast.error('Failed to load settings');
     }
-  }, [isAdmin]);
+  }, [isAdmin, loadSessions, loadUsers]);
 
   useEffect(() => {
     loadSettings();
@@ -98,31 +109,61 @@ export default function SettingsPage() {
 
   const saveAdminSettings = async (e) => {
     e.preventDefault();
+    setSavingSettings(true);
     try {
       await api.put('/settings/admin', adminSettings);
       toast.success('Admin workspace configuration saved');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save settings');
+    } finally {
+      setSavingSettings(false);
     }
   };
 
   const createUser = async (e) => {
     e.preventDefault();
+    setCreatingUser(true);
     try {
       await api.post('/users', newUser);
       toast.success('User created');
       setNewUser({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
-      loadSettings();
+      await loadUsers();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not create user');
+    } finally {
+      setCreatingUser(false);
     }
   };
 
   const toggleUserRole = async (u) => {
     const nextRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
-    await api.patch(`/users/${u._id}`, { role: nextRole });
-    toast.success(`Role updated to ${nextRole}`);
-    loadSettings();
+    try {
+      await api.patch(`/users/${u._id}`, { role: nextRole });
+      toast.success(`Role updated to ${nextRole}`);
+      await loadUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update role');
+    }
+  };
+
+  const toggleUserActive = async (u) => {
+    try {
+      await api.patch(`/users/${u._id}`, { isActive: !u.isActive });
+      toast.success(u.isActive ? 'User deactivated' : 'User activated');
+      await loadUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update user status');
+    }
+  };
+
+  const unlockUser = async (u) => {
+    try {
+      await api.patch(`/users/${u._id}`, { unlock: true });
+      toast.success(`Unlocked ${u.name}`);
+      await loadUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to unlock user');
+    }
   };
 
   const deleteUser = async () => {
@@ -131,17 +172,34 @@ export default function SettingsPage() {
       await api.delete(`/users/${deleteUserTarget._id}`);
       toast.success('User deleted');
       setDeleteUserTarget(null);
-      loadSettings();
+      await loadUsers();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Delete failed');
     }
   };
 
   const revokeSession = async (sid) => {
-    await api.delete(`/auth/sessions/${sid}`);
-    toast.success('Session revoked');
-    loadSettings();
+    try {
+      await api.delete(`/auth/sessions/${sid}`);
+      toast.success('Session revoked');
+      await loadSessions();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to revoke session');
+    }
   };
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (userRoleFilter && u.role !== userRoleFilter) return false;
+      if (!q) return true;
+      return (
+        u.name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.userCode?.toLowerCase().includes(q)
+      );
+    });
+  }, [users, userSearch, userRoleFilter]);
 
   const tabName = tabs[activeTab];
 
@@ -235,37 +293,78 @@ export default function SettingsPage() {
                   </select>
                 </div>
                 <div className="col-md-2">
-                  <button type="submit" className="btn btn-sm btn-gp-primary w-100"><Plus size={14} /> Add User</button>
+                  <button type="submit" className="btn btn-sm btn-gp-primary w-100" disabled={creatingUser}>
+                    <Plus size={14} /> {creatingUser ? 'Adding...' : 'Add User'}
+                  </button>
                 </div>
               </form>
+
+              <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
+                  <span className="input-group-text"><Search size={14} /></span>
+                  <input
+                    className="form-control"
+                    placeholder="Filter by name, email, or ID..."
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                  />
+                </div>
+                <select className="form-select form-select-sm w-auto" value={userRoleFilter} onChange={(e) => setUserRoleFilter(e.target.value)}>
+                  <option value="">All Roles ({users.length})</option>
+                  <option value="ADMIN">ADMIN</option>
+                  <option value="USER">USER</option>
+                </select>
+              </div>
 
               <div className="table-responsive">
                 <table className="table table-sm align-middle mb-0">
                   <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th className="text-end">Actions</th></tr></thead>
                   <tbody>
-                    {users.map((u) => (
-                      <tr key={u._id}>
-                        <td className="font-mono small">{u.userCode}</td>
-                        <td className="small fw-semibold">{u.name}</td>
-                        <td className="small">{u.email}</td>
-                        <td><span className="badge bg-primary-subtle text-primary">{u.role}</span></td>
-                        <td><StatusBadge status={u.isActive ? 'Active' : 'Inactive'} /></td>
-                        <td className="text-end">
-                          {u._id === user?.id ? (
-                            <span className="badge bg-info-subtle text-info">Current Admin</span>
-                          ) : (
-                            <div className="btn-group btn-group-sm">
-                              <button type="button" className="btn btn-outline-secondary" onClick={() => toggleUserRole(u)}>
-                                Switch Role
-                              </button>
-                              <button type="button" className="btn btn-outline-danger" onClick={() => setDeleteUserTarget(u)}>
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredUsers.map((u) => {
+                      const isLocked = u.lockUntil && new Date(u.lockUntil) > new Date();
+                      return (
+                        <tr key={u._id}>
+                          <td className="font-mono small">{u.userCode}</td>
+                          <td className="small fw-semibold">{u.name}</td>
+                          <td className="small">{u.email}</td>
+                          <td><span className="badge bg-primary-subtle text-primary">{u.role}</span></td>
+                          <td>
+                            <StatusBadge status={u.isActive ? 'Active' : 'Inactive'} />
+                            {isLocked && <span className="badge bg-danger-subtle text-danger ms-1">Locked</span>}
+                          </td>
+                          <td className="text-end">
+                            {u._id === user?.id ? (
+                              <span className="badge bg-info-subtle text-info">Current Admin</span>
+                            ) : (
+                              <div className="btn-group btn-group-sm">
+                                {isLocked && (
+                                  <button type="button" className="btn btn-outline-warning" onClick={() => unlockUser(u)} title="Unlock account">
+                                    <Unlock size={13} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary"
+                                  onClick={() => toggleUserActive(u)}
+                                  title={u.isActive ? 'Deactivate user' : 'Activate user'}
+                                >
+                                  {u.isActive ? <UserX size={13} /> : <UserCheck size={13} />}
+                                </button>
+                                <button type="button" className="btn btn-outline-secondary" onClick={() => toggleUserRole(u)}>
+                                  Switch Role
+                                </button>
+                                <button type="button" className="btn btn-outline-danger" onClick={() => setDeleteUserTarget(u)} title="Delete user">
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!filteredUsers.length && (
+                      <tr><td colSpan={6} className="text-center small text-muted py-3">No users match your filter.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -351,8 +450,8 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                <button type="submit" className="btn btn-sm btn-gp-primary align-self-start">
-                  <Save size={14} className="me-1" /> Save Settings
+                <button type="submit" className="btn btn-sm btn-gp-primary align-self-start" disabled={savingSettings}>
+                  <Save size={14} className="me-1" /> {savingSettings ? 'Saving...' : 'Save Settings'}
                 </button>
               </form>
             )}

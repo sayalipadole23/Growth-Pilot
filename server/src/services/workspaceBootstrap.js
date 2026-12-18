@@ -32,7 +32,7 @@ export async function ensureWorkspaceDefaults(adminUserId) {
   if (!adminUserId) return;
 
   // 3. Ensure Google Drive-style root folders for Admin Resources & Monthly Workspace
-  const adminResourceSubfolders = ['Documents', 'Images', 'Videos', 'Shared Resources'];
+  const adminResourceSubfolders = ['Documents', 'Images', 'Videos', 'Shared Resources', 'Project Resources'];
   for (const name of adminResourceSubfolders) {
     await Folder.findOneAndUpdate(
       { section: 'Admin Resources', parent: null, name },

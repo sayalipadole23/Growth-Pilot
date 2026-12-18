@@ -150,6 +150,15 @@ router.post('/tasks', async (req, res, next) => {
       project: projectId || null,
     });
 
+    await recordAudit({
+      req,
+      user: req.user,
+      category: req.user.role === 'ADMIN' ? 'ADMIN_ACTIVITY' : 'USER_ACTIVITY',
+      activityType: 'TASK_CREATED',
+      description: `Created task "${task.title}" (${task.priority} priority)`,
+      status: 'SUCCESS',
+    });
+
     res.status(201).json({ task });
   } catch (err) {
     next(err);
@@ -163,8 +172,21 @@ router.patch('/tasks/:id', async (req, res, next) => {
     if (req.user.role !== 'ADMIN' && String(task.assignedTo) !== String(req.user._id) && String(task.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ message: 'Forbidden' });
     }
+    const prevStatus = task.status;
     if (req.body.status) task.status = req.body.status;
     await task.save();
+
+    if (req.body.status && prevStatus !== task.status) {
+      await recordAudit({
+        req,
+        user: req.user,
+        category: req.user.role === 'ADMIN' ? 'ADMIN_ACTIVITY' : 'USER_ACTIVITY',
+        activityType: 'TASK_STATUS_UPDATED',
+        description: `Updated task "${task.title}" status: ${prevStatus} -> ${task.status}`,
+        status: 'SUCCESS',
+      });
+    }
+
     res.json({ task });
   } catch (err) {
     next(err);

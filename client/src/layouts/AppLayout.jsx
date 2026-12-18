@@ -38,6 +38,7 @@ const ADMIN_NAV = [
 const USER_NAV = [
   { to: '/dashboard', label: 'My Dashboard', icon: LayoutDashboard, group: 'Overview' },
   { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Assigned Work' },
+  { to: '/shared-resources', label: 'Shared Resources', icon: CloudUpload, group: 'Assigned Work' },
   { to: '/clients', label: 'Client Workspace', icon: Briefcase, group: 'Assigned Work' },
   { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Assigned Work' },
   { to: '/ai-support', label: 'AI Support Assistant', icon: Bot, group: 'Support & Alerts' },

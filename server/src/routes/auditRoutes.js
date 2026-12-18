@@ -7,6 +7,10 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
 
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function buildAuditFilter(query) {
   const {
     userId = '',
@@ -16,18 +20,20 @@ function buildAuditFilter(query) {
     activityType = '',
     ipAddress = '',
     status = '',
+    suspiciousOnly = '',
     startDate = '',
     endDate = '',
   } = query;
 
   const filter = {};
-  if (userId) filter.userCode = new RegExp(userId, 'i');
-  if (userName) filter.userName = new RegExp(userName, 'i');
-  if (userRole) filter.userRole = userRole;
+  if (userId) filter.userCode = new RegExp(escapeRegex(userId), 'i');
+  if (userName) filter.userName = new RegExp(escapeRegex(userName), 'i');
+  if (userRole) filter.userRole = userRole.toUpperCase();
   if (category) filter.category = category;
   if (activityType) filter.activityType = activityType;
-  if (ipAddress) filter.ipAddress = new RegExp(ipAddress, 'i');
+  if (ipAddress) filter.ipAddress = new RegExp(escapeRegex(ipAddress), 'i');
   if (status) filter.status = status;
+  if (suspiciousOnly === 'true' || suspiciousOnly === true) filter.isSuspicious = true;
   if (startDate || endDate) {
     filter.createdAt = {};
     if (startDate) filter.createdAt.$gte = new Date(startDate);
@@ -42,25 +48,31 @@ function buildAuditFilter(query) {
 
 router.get('/summary', async (_req, res, next) => {
   try {
-    const [
-      totalLoginAttempts,
-      successfulLogins,
-      failedLoginAttempts,
-      activeSessions,
-      recentLogouts,
-      suspiciousActivities,
-      totalFailures,
-      admins,
-      adminAgg,
-    ] = await Promise.all([
-      AuditLog.countDocuments({ activityType: { $in: ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_LOCKED'] } }),
-      AuditLog.countDocuments({ activityType: 'LOGIN_SUCCESS' }),
-      AuditLog.countDocuments({ activityType: { $in: ['LOGIN_FAILED', 'LOGIN_LOCKED'] } }),
+    const [aggResult, activeSessions, admins, adminAgg] = await Promise.all([
+      AuditLog.aggregate([
+        {
+          $group: {
+            _id: null,
+            successfulLogins: {
+              $sum: { $cond: [{ $eq: ['$activityType', 'LOGIN_SUCCESS'] }, 1, 0] },
+            },
+            failedLoginAttempts: {
+              $sum: { $cond: [{ $in: ['$activityType', ['LOGIN_FAILED', 'LOGIN_LOCKED']] }, 1, 0] },
+            },
+            recentLogouts: {
+              $sum: { $cond: [{ $eq: ['$activityType', 'LOGOUT'] }, 1, 0] },
+            },
+            suspiciousActivities: {
+              $sum: { $cond: [{ $eq: ['$isSuspicious', true] }, 1, 0] },
+            },
+            totalFailures: {
+              $sum: { $cond: [{ $in: ['$status', ['FAILURE', 'ALERT']] }, 1, 0] },
+            },
+          },
+        },
+      ]),
       UserSession.countDocuments({ isActive: true, expiresAt: { $gt: new Date() } }),
-      AuditLog.countDocuments({ activityType: 'LOGOUT' }),
-      AuditLog.countDocuments({ isSuspicious: true }),
-      AuditLog.countDocuments({ status: { $in: ['FAILURE', 'ALERT'] } }),
-      User.find({ role: 'ADMIN' }).select('userCode name email lastLogin lastLoginIp isActive').sort({ createdAt: 1 }),
+      User.find({ role: 'ADMIN' }).select('userCode name email lastLogin lastLoginIp isActive').sort({ createdAt: 1 }).lean(),
       AuditLog.aggregate([
         { $match: { userRole: 'ADMIN' } },
         {
@@ -82,6 +94,9 @@ router.get('/summary', async (_req, res, next) => {
       ]),
     ]);
 
+    const counts = aggResult[0] || {};
+    const successfulLogins = counts.successfulLogins || 0;
+    const failedLoginAttempts = counts.failedLoginAttempts || 0;
     const aggMap = new Map(adminAgg.map((row) => [row._id, row]));
     const perAdminStats = admins.map((adm) => {
       const stats = aggMap.get(adm.userCode) || {};
@@ -103,13 +118,13 @@ router.get('/summary', async (_req, res, next) => {
 
     res.json({
       summary: {
-        totalLoginAttempts,
+        totalLoginAttempts: successfulLogins + failedLoginAttempts,
         successfulLogins,
         failedLoginAttempts,
         activeSessions,
-        recentLogouts,
-        suspiciousActivities,
-        totalFailures,
+        recentLogouts: counts.recentLogouts || 0,
+        suspiciousActivities: counts.suspiciousActivities || 0,
+        totalFailures: counts.totalFailures || 0,
       },
       perAdminStats,
     });
@@ -129,7 +144,8 @@ router.get('/logs', async (req, res, next) => {
       AuditLog.find(filter)
         .sort({ createdAt: sortDir })
         .skip((page - 1) * limit)
-        .limit(limit),
+        .limit(limit)
+        .lean(),
       AuditLog.countDocuments(filter),
       AuditLog.distinct('activityType'),
     ]);

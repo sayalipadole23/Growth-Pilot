@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  AlertTriangle,
+  ArrowUpRight,
   Briefcase,
-  CheckCircle2,
-  Clock,
   CloudUpload,
   FolderOpen,
+  KeyRound,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  Shield,
   ShieldAlert,
   Users,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   Area,
   AreaChart,
@@ -40,9 +43,10 @@ export default function AdminDashboardPage() {
   const [endDate, setEndDate] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const loadDashboard = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const params = { year };
       if (month) params.month = month;
@@ -50,105 +54,212 @@ export default function AdminDashboardPage() {
       if (endDate) params.endDate = endDate;
       const res = await api.get('/dashboard/admin', { params });
       setData(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load admin dashboard');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [year, month, startDate, endDate]);
 
   useEffect(() => {
     loadDashboard();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadDashboard(false);
+      }
+    }, 15000);
+    return () => clearInterval(timer);
   }, [loadDashboard]);
+
+  const hasActiveFilters = Boolean(month || startDate || endDate);
+  const resetFilters = () => {
+    setMonth('');
+    setStartDate('');
+    setEndDate('');
+  };
 
   const stats = data?.stats || {};
   const kpis = [
-    { label: 'Total Registered Users', value: stats.totalUsers ?? 0, icon: Users, bg: 'rgba(37,99,235,0.12)', color: '#2563EB' },
-    { label: 'Active Users', value: stats.activeUsers ?? 0, icon: Activity, bg: 'rgba(16,185,129,0.12)', color: '#10B981' },
-    { label: 'Total Projects', value: stats.totalProjects ?? 0, icon: FolderOpen, bg: 'rgba(124,58,237,0.12)', color: '#7C3AED' },
-    { label: 'Active Projects', value: stats.activeProjects ?? 0, icon: Clock, bg: 'rgba(14,165,233,0.12)', color: '#0EA5E9' },
-    { label: 'Completed Projects', value: stats.completedProjects ?? 0, icon: CheckCircle2, bg: 'rgba(16,185,129,0.12)', color: '#10B981' },
-    { label: 'Pending Projects', value: stats.pendingProjects ?? 0, icon: AlertTriangle, bg: 'rgba(245,158,11,0.12)', color: '#F59E0B' },
-    { label: 'Total Clients', value: stats.totalClients ?? 0, icon: Briefcase, bg: 'rgba(37,99,235,0.12)', color: '#2563EB' },
-    { label: 'Total Uploaded Files', value: stats.totalFiles ?? 0, icon: CloudUpload, bg: 'rgba(124,58,237,0.12)', color: '#7C3AED' },
+    {
+      label: 'Team & Users',
+      value: stats.totalUsers ?? 0,
+      sub: `${stats.activeUsers ?? 0} active accounts`,
+      to: '/settings',
+      icon: Users,
+      bg: 'rgba(37,99,235,0.12)',
+      color: '#2563EB',
+    },
+    {
+      label: 'Projects',
+      value: stats.totalProjects ?? 0,
+      sub: `${stats.activeProjects ?? 0} active · ${stats.completedProjects ?? 0} done · ${stats.pendingProjects ?? 0} pending`,
+      to: '/repository',
+      icon: FolderOpen,
+      bg: 'rgba(124,58,237,0.12)',
+      color: '#7C3AED',
+    },
+    {
+      label: 'Clients',
+      value: stats.totalClients ?? 0,
+      sub: 'Onboarded organizations',
+      to: '/clients',
+      icon: Briefcase,
+      bg: 'rgba(16,185,129,0.12)',
+      color: '#10B981',
+    },
+    {
+      label: 'Uploaded Files',
+      value: stats.totalFiles ?? 0,
+      sub: 'Across all workspaces',
+      to: '/admin/uploads',
+      icon: CloudUpload,
+      bg: 'rgba(14,165,233,0.12)',
+      color: '#0EA5E9',
+    },
   ];
 
+  const totalCompletion = (data?.completionBreakdown || []).reduce((acc, d) => acc + (d.value || 0), 0);
+
   return (
-    <div className="d-flex flex-column gap-4">
+    <div className="d-flex flex-column gap-3">
+      {/* Clean Hero Banner */}
       <div className="gp-gradient-banner p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-          <span className="badge bg-white bg-opacity-25 mb-2">ADMIN DASHBOARD</span>
-          <h3 className="fw-bold mb-1">Welcome, {user?.name}</h3>
-          <p className="mb-0 opacity-75 small">Organize Smarter. Work Better. Grow Faster. — Real-time workspace telemetry &amp; security overview.</p>
+          <div className="d-flex align-items-center gap-2 mb-2">
+            <span className="badge bg-white bg-opacity-25">ADMIN OVERVIEW</span>
+            <span className="badge bg-success bg-opacity-75">● Live Sync</span>
+          </div>
+          <h3 className="fw-bold mb-1">Welcome back, {user?.name}</h3>
+          <p className="mb-0 opacity-75 small">Workspace health, project velocity, and security telemetry at a glance.</p>
         </div>
 
-        <div className="d-flex flex-wrap gap-2 align-items-center">
-          <select className="form-select form-select-sm w-auto bg-white text-dark" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {[2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <select className="form-select form-select-sm w-auto bg-white text-dark" value={month} onChange={(e) => setMonth(e.target.value)}>
-            <option value="">All Months</option>
-            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-          </select>
-          <input type="date" className="form-control form-control-sm w-auto bg-white text-dark" value={startDate} onChange={(e) => setStartDate(e.target.value)} title="From date" />
-          <input type="date" className="form-control form-control-sm w-auto bg-white text-dark" value={endDate} onChange={(e) => setEndDate(e.target.value)} title="To date" />
+        <div className="d-flex flex-wrap gap-2">
+          <Link to="/admin/uploads" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
+            <CloudUpload size={14} /> Upload
+          </Link>
+          <Link to="/admin/security-audit" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
+            <Shield size={14} /> Audit Logs
+          </Link>
+          <Link to="/admin/api-keys" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
+            <KeyRound size={14} /> API Keys
+          </Link>
+          <Link to="/settings" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
+            <Settings size={14} /> Settings
+          </Link>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
+            onClick={() => loadDashboard(true)}
+            disabled={refreshing}
+            title="Refresh telemetry"
+          >
+            <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+          </button>
         </div>
       </div>
 
+      {/* Unified Compact Filter Bar */}
+      <div className="gp-card px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span className="small fw-semibold text-muted">Telemetry Filters</span>
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <select className="form-select form-select-sm w-auto" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            {[2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select className="form-select form-select-sm w-auto" value={month} onChange={(e) => setMonth(e.target.value)}>
+            <option value="">All Months</option>
+            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </select>
+          <input type="date" className="form-control form-control-sm w-auto" value={startDate} onChange={(e) => setStartDate(e.target.value)} title="From date" />
+          <input type="date" className="form-control form-control-sm w-auto" value={endDate} onChange={(e) => setEndDate(e.target.value)} title="To date" />
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={resetFilters}>
+              <RotateCcw size={13} className="me-1" /> Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 4 Clean Primary KPI Cards */}
       <div className="row g-3">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="col-6 col-md-4 col-xl-3">
-              <div className="gp-card gp-card-hover p-3 d-flex align-items-center justify-content-between">
-                <div>
-                  <div className="text-muted small">{k.label}</div>
-                  <div className="fs-4 fw-bold mt-1">{loading ? '...' : k.value}</div>
+            <div key={k.label} className="col-12 col-sm-6 col-xl-3">
+              <Link to={k.to} className="text-decoration-none text-reset">
+                <div className="gp-card gp-card-hover p-3 h-100 d-flex flex-column justify-content-between gap-2">
+                  <div className="d-flex align-items-start justify-content-between">
+                    <div>
+                      <div className="text-muted small fw-medium">{k.label}</div>
+                      {loading ? (
+                        <div className="gp-skeleton mt-2" style={{ width: 64, height: 28 }} />
+                      ) : (
+                        <div className="fs-3 fw-bold mt-1">{k.value}</div>
+                      )}
+                    </div>
+                    <div className="gp-kpi-icon" style={{ background: k.bg, color: k.color }}>
+                      <Icon size={20} />
+                    </div>
+                  </div>
+                  <div className="d-flex align-items-center justify-content-between text-muted" style={{ fontSize: '0.75rem' }}>
+                    <span className="text-truncate">{k.sub}</span>
+                    <ArrowUpRight size={14} className="flex-shrink-0 ms-1" />
+                  </div>
                 </div>
-                <div className="gp-kpi-icon" style={{ background: k.bg, color: k.color }}>
-                  <Icon size={20} />
-                </div>
-              </div>
+              </Link>
             </div>
           );
         })}
       </div>
 
+      {/* Charts Row */}
       <div className="row g-3">
         <div className="col-lg-8">
           <div className="gp-card p-3 p-md-4 h-100">
-            <h6 className="fw-bold mb-3">Monthly Activity Analytics ({year})</h6>
-            <div style={{ height: 270 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data?.monthlyAnalytics || []}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="month" />
-                  <YAxis allowDecimals={false} />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="files" name="Uploaded Files" stroke="#2563EB" fill="rgba(37,99,235,0.18)" strokeWidth={2.5} />
-                  <Area type="monotone" dataKey="projects" name="Projects" stroke="#7C3AED" fill="rgba(124,58,237,0.16)" strokeWidth={2.5} />
-                </AreaChart>
-              </ResponsiveContainer>
+            <h6 className="fw-bold mb-3">Monthly Activity ({year})</h6>
+            <div style={{ height: 250 }}>
+              {loading ? (
+                <div className="gp-skeleton w-100 h-100" />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data?.monthlyAnalytics || []}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                    <XAxis dataKey="month" fontSize={12} />
+                    <YAxis allowDecimals={false} fontSize={12} />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="files" name="Uploaded Files" stroke="#2563EB" fill="rgba(37,99,235,0.16)" strokeWidth={2.5} />
+                    <Area type="monotone" dataKey="projects" name="Projects" stroke="#7C3AED" fill="rgba(124,58,237,0.14)" strokeWidth={2.5} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </div>
 
         <div className="col-lg-4">
-          <div className="gp-card p-3 p-md-4 h-100">
-            <h6 className="fw-bold mb-3">Project Completion Chart</h6>
-            <div style={{ height: 210 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={data?.completionBreakdown || []} dataKey="value" innerRadius={52} outerRadius={78} paddingAngle={4}>
-                    {(data?.completionBreakdown || []).map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+          <div className="gp-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <h6 className="fw-bold mb-2">Project Status</h6>
+            <div style={{ height: 200 }} className="d-flex align-items-center justify-content-center">
+              {loading ? (
+                <div className="gp-skeleton w-100 h-100" />
+              ) : totalCompletion === 0 ? (
+                <div className="text-muted small">No projects in selected period.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={data?.completionBreakdown || []} dataKey="value" innerRadius={54} outerRadius={78} paddingAngle={4}>
+                      {(data?.completionBreakdown || []).map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
-            <div className="d-flex justify-content-around small">
+            <div className="d-flex justify-content-around small pt-2 border-top">
               {(data?.completionBreakdown || []).map((d) => (
-                <span key={d.name}>
+                <span key={d.name} className="fw-medium">
                   <span style={{ color: d.color }}>●</span> {d.name} ({d.value})
                 </span>
               ))}

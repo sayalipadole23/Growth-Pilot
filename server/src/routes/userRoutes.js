@@ -14,7 +14,8 @@ router.get('/assignable', async (_req, res, next) => {
   try {
     const users = await User.find({ isActive: true })
       .select('userCode name email role department jobTitle')
-      .sort({ name: 1 });
+      .sort({ name: 1 })
+      .lean();
     res.json({ users });
   } catch (err) {
     next(err);
@@ -27,13 +28,11 @@ router.get('/', requireAdmin, async (req, res, next) => {
     const filter = {};
     if (role) filter.role = role.toUpperCase();
     if (search) {
-      filter.$or = [
-        { name: new RegExp(search, 'i') },
-        { email: new RegExp(search, 'i') },
-        { userCode: new RegExp(search, 'i') },
-      ];
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(escaped, 'i');
+      filter.$or = [{ name: rx }, { email: rx }, { userCode: rx }];
     }
-    const users = await User.find(filter).sort({ createdAt: -1 });
+    const users = await User.find(filter).sort({ createdAt: -1 }).lean();
     res.json({ users });
   } catch (err) {
     next(err);
@@ -100,7 +99,7 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
     if (!target) return res.status(404).json({ message: 'User not found.' });
 
     const prevRole = target.role;
-    const { name, role, department, jobTitle, isActive } = req.body;
+    const { name, role, department, jobTitle, isActive, unlock } = req.body;
     const isSelf = String(target._id) === String(req.user._id);
     if (isSelf && ((role && role !== req.user.role) || isActive === false)) {
       return res.status(400).json({ message: 'You cannot demote or deactivate your own active Admin account.' });
@@ -109,6 +108,10 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
     if (department !== undefined) target.department = department;
     if (jobTitle !== undefined) target.jobTitle = jobTitle;
     if (isActive !== undefined) target.isActive = Boolean(isActive);
+    if (unlock) {
+      target.failedLoginAttempts = 0;
+      target.lockUntil = null;
+    }
     if (role && ['ADMIN', 'USER'].includes(role)) {
       target.role = role;
       const roleDoc = await Role.findOne({ name: role });

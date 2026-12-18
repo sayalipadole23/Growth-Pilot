@@ -23,7 +23,11 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
     if (startDate || endDate) {
       dateFilter.createdAt = {};
       if (startDate) dateFilter.createdAt.$gte = new Date(startDate);
-      if (endDate) dateFilter.createdAt.$lte = new Date(endDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        dateFilter.createdAt.$lte = end;
+      }
     } else if (month) {
       dateFilter.year = year;
       dateFilter.month = month;
@@ -42,39 +46,57 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
       recentFiles,
       recentClients,
       securityAlerts,
-      yearProjects,
-      yearFiles,
+      projectMonthlyAgg,
+      fileMonthlyAgg,
       userOverview,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ isActive: true }),
-      Project.countDocuments(dateFilter.year ? { year: dateFilter.year, month: dateFilter.month } : {}),
-      Project.countDocuments({ status: { $in: ['In Progress', 'Under Review'] } }),
-      Project.countDocuments({ status: 'Completed' }),
-      Project.countDocuments({ status: 'Pending' }),
-      Client.countDocuments(),
-      File.countDocuments(dateFilter.year ? { year: dateFilter.year, month: dateFilter.month } : {}),
-      AuditLog.find({ activityType: { $in: ['LOGIN_SUCCESS', 'LOGIN_FAILED'] } })
+      Project.countDocuments(dateFilter),
+      Project.countDocuments({ ...dateFilter, status: { $in: ['In Progress', 'Under Review'] } }),
+      Project.countDocuments({ ...dateFilter, status: 'Completed' }),
+      Project.countDocuments({ ...dateFilter, status: 'Pending' }),
+      Client.countDocuments(dateFilter.createdAt ? { createdAt: dateFilter.createdAt } : {}),
+      File.countDocuments(dateFilter),
+      AuditLog.find({ activityType: { $in: ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_LOCKED'] } })
         .sort({ createdAt: -1 })
-        .limit(8),
-      File.find().populate('uploadedBy', 'name userCode').sort({ createdAt: -1 }).limit(6),
-      Client.find().sort({ createdAt: -1 }).limit(5),
+        .limit(8)
+        .lean(),
+      File.find().populate('uploadedBy', 'name userCode').sort({ createdAt: -1 }).limit(6).lean(),
+      Client.find().sort({ createdAt: -1 }).limit(5).lean(),
       AuditLog.find({ $or: [{ isSuspicious: true }, { status: 'FAILURE' }, { status: 'ALERT' }] })
         .sort({ createdAt: -1 })
-        .limit(6),
-      Project.find({ year }),
-      File.find({ year }),
-      User.find().select('name userCode role lastLogin isActive').sort({ lastLogin: -1 }).limit(6),
+        .limit(6)
+        .lean(),
+      Project.aggregate([
+        { $match: { year } },
+        {
+          $group: {
+            _id: '$month',
+            projects: { $sum: 1 },
+            completed: { $sum: { $cond: [{ $eq: ['$status', 'Completed'] }, 1, 0] } },
+          },
+        },
+      ]),
+      File.aggregate([
+        { $match: { year } },
+        { $group: { _id: '$month', files: { $sum: 1 } } },
+      ]),
+      User.find().select('name userCode role lastLogin isActive').sort({ lastLogin: -1 }).limit(6).lean(),
     ]);
+
+    const projectByMonth = new Map(projectMonthlyAgg.map((r) => [r._id, r]));
+    const fileByMonth = new Map(fileMonthlyAgg.map((r) => [r._id, r.files]));
 
     const monthlyAnalytics = MONTH_NAMES.map((mName, idx) => {
       const m = idx + 1;
+      const pStats = projectByMonth.get(m);
       return {
         month: mName.slice(0, 3),
         monthNumber: m,
-        projects: yearProjects.filter((p) => p.month === m).length,
-        completed: yearProjects.filter((p) => p.month === m && p.status === 'Completed').length,
-        files: yearFiles.filter((f) => f.month === m).length,
+        projects: pStats?.projects || 0,
+        completed: pStats?.completed || 0,
+        files: fileByMonth.get(m) || 0,
       };
     });
 

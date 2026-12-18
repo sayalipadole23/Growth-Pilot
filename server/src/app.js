@@ -20,6 +20,8 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
 
+import { recordAudit } from './utils/auditLogger.js';
+
 export function createApp() {
   const app = express();
 
@@ -32,10 +34,21 @@ export function createApp() {
     })
   );
 
-  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+  const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const isDevOrTest = process.env.NODE_ENV !== 'production';
+  const lanOriginRegex = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/;
+
   app.use(
     cors({
-      origin: allowedOrigin.split(',').map((o) => o.trim()),
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin) || (isDevOrTest && lanOriginRegex.test(origin))) {
+          return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     })
   );
@@ -58,7 +71,21 @@ export function createApp() {
     max: isTest ? 500 : 30,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { message: 'Too many authentication attempts. Please wait 15 minutes.' },
+    handler: async (req, res) => {
+      const email = req.body?.email ? String(req.body.email) : 'Unknown';
+      await recordAudit({
+        req,
+        userCode: 'UNKNOWN',
+        userName: email,
+        userRole: 'GUEST',
+        category: 'SECURITY',
+        activityType: 'LOGIN_FAILED',
+        description: `Rate-limited authentication attempt for ${email}`,
+        status: 'ALERT',
+        isSuspicious: true,
+      });
+      res.status(429).json({ message: 'Too many authentication attempts. Please wait 15 minutes.' });
+    },
   });
 
   app.use('/api', apiLimiter);
