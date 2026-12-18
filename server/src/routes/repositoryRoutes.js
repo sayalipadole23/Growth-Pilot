@@ -122,7 +122,7 @@ router.get('/browse', async (req, res, next) => {
   }
 });
 
-router.post('/folders', async (req, res, next) => {
+router.post('/folders', requireAdmin, async (req, res, next) => {
   try {
     const { name, section = 'My Projects', parentId = null, projectId = null } = req.body;
     if (!name?.trim()) return res.status(400).json({ message: 'Folder name is required.' });
@@ -161,7 +161,7 @@ router.post('/folders', async (req, res, next) => {
   }
 });
 
-router.patch('/folders/:id', async (req, res, next) => {
+router.patch('/folders/:id', requireAdmin, async (req, res, next) => {
   try {
     const folder = await Folder.findById(req.params.id);
     if (!folder) return res.status(404).json({ message: 'Folder not found.' });
@@ -187,7 +187,7 @@ router.patch('/folders/:id', async (req, res, next) => {
   }
 });
 
-router.delete('/folders/:id', async (req, res, next) => {
+router.delete('/folders/:id', requireAdmin, async (req, res, next) => {
   try {
     const folder = await Folder.findById(req.params.id);
     if (!folder) return res.status(404).json({ message: 'Folder not found.' });

@@ -93,11 +93,30 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
     assert.equal(regAdmin.body.user.role, 'ADMIN');
   });
 
-  it('Creates project with 4 subfolders, blocks User upload, allows Admin upload & User download', async () => {
-    const projRes = await request(app)
+  it('Creates project with 4 subfolders (Admin only), blocks User project/folder/upload, allows Admin upload & User download', async () => {
+    const rahulRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${userToken}`);
+    const rahulId = rahulRes.body.user.id;
+
+    // USER is blocked from creating projects or folders
+    const userProjDenied = await request(app)
       .post('/api/projects')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ name: 'Test Driven Project', description: 'Phase 9 verification' });
+      .send({ name: 'Blocked User Project' });
+    assert.equal(userProjDenied.status, 403);
+
+    const userFolderDenied = await request(app)
+      .post('/api/repository/folders')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ name: 'Blocked User Folder', section: 'My Projects' });
+    assert.equal(userFolderDenied.status, 403);
+
+    // ADMIN creates project with Rahul as member
+    const projRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Test Driven Project', description: 'Phase 9 verification', memberIds: [rahulId] });
     assert.equal(projRes.status, 201);
     const projectId = projRes.body.project._id;
     const rootFolderId = projRes.body.project.rootFolder;
@@ -209,6 +228,13 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
     assert.equal(adminFulfill.body.requirement.status, 'Completed');
     assert.match(adminFulfill.body.requirement.adminFulfillmentNote, /Implemented/i);
 
+    // All Admins can list all user-reported client requirements
+    const allReqsRes = await request(app)
+      .get('/api/clients/requirements/all')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(allReqsRes.status, 200);
+    assert.ok(allReqsRes.body.requirements.some((r) => r._id === submittedReqId));
+
     const userMonthDenied = await request(app)
       .post('/api/monthly/records')
       .set('Authorization', `Bearer ${userToken}`)
@@ -247,12 +273,21 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
     assert.match(offTopicRes.body.assistantMessage.content, /Scope Notice/i);
   });
 
-  it('Enforces Audit Log immutability and CSV export', async () => {
+  it('Enforces Audit Log immutability, per-admin stats, failure tracking, and CSV export', async () => {
+    const sumRes = await request(app)
+      .get('/api/audit/summary')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(sumRes.status, 200);
+    assert.ok(Array.isArray(sumRes.data?.perAdminStats || sumRes.body.perAdminStats));
+    assert.ok(sumRes.body.perAdminStats.some((a) => a.email === 'admin@growthpilot.io'));
+    assert.ok(sumRes.body.summary.totalFailures >= 1);
+
     const logsRes = await request(app)
       .get('/api/audit/logs')
+      .query({ status: 'FAILURE' })
       .set('Authorization', `Bearer ${adminToken}`);
     assert.equal(logsRes.status, 200);
-    assert.ok(logsRes.body.logs.length >= 2);
+    assert.ok(logsRes.body.logs.length >= 1);
     const firstLogId = logsRes.body.logs[0]._id;
 
     // HTTP layer blocks deletion

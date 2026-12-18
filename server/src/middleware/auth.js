@@ -61,8 +61,17 @@ export async function requireAuth(req, res, next) {
   }
 }
 
-export function requireAdmin(req, res, next) {
+export async function requireAdmin(req, res, next) {
   if (!req.user || req.user.role !== 'ADMIN') {
+    await recordAudit({
+      req,
+      user: req.user || null,
+      category: 'SECURITY',
+      activityType: 'ACCESS_DENIED',
+      description: `Blocked non-admin access to ${req.method} ${req.originalUrl}`,
+      status: 'FAILURE',
+      isSuspicious: true,
+    });
     return res.status(403).json({ message: 'Forbidden: Administrator permissions required.' });
   }
   next();

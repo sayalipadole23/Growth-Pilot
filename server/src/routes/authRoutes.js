@@ -57,6 +57,16 @@ router.post(
       const { name, email, password, department, role = 'USER' } = req.body;
       const existing = await User.findOne({ email });
       if (existing) {
+        await recordAudit({
+          req,
+          userCode: existing.userCode,
+          userName: email,
+          userRole: existing.role,
+          category: 'AUTH',
+          activityType: 'REGISTER_FAILED',
+          description: `Registration failed: duplicate email (${email})`,
+          status: 'FAILURE',
+        });
         return res.status(409).json({ message: 'An account with this email already exists.' });
       }
 
@@ -122,6 +132,15 @@ router.post(
       }
 
       if (expectedRole && ['ADMIN', 'USER'].includes(expectedRole) && user.role !== expectedRole) {
+        await recordAudit({
+          req,
+          user,
+          category: 'AUTH',
+          activityType: 'LOGIN_FAILED',
+          description: `Role mismatch login blocked: ${user.email} (${user.role}) tried ${expectedRole} portal`,
+          status: 'FAILURE',
+          isSuspicious: true,
+        });
         return res.status(403).json({
           message: `This account is registered as ${user.role}. Please select "${user.role}" on the login screen.`,
         });
@@ -188,6 +207,15 @@ router.post(
       }
 
       if (expectedRole && ['ADMIN', 'USER'].includes(expectedRole) && user.role !== expectedRole) {
+        await recordAudit({
+          req,
+          user,
+          category: 'AUTH',
+          activityType: 'LOGIN_FAILED',
+          description: `Role mismatch login blocked: ${user.email} (${user.role}) tried ${expectedRole} portal`,
+          status: 'FAILURE',
+          isSuspicious: true,
+        });
         return res.status(403).json({
           message: `This account is registered as ${user.role}. Please select "${user.role}" on the login screen.`,
         });

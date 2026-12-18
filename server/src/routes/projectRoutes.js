@@ -5,7 +5,7 @@ import ProjectMember from '../models/ProjectMember.js';
 import Folder from '../models/Folder.js';
 import File from '../models/File.js';
 import MonthlyRecord from '../models/MonthlyRecord.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { recordAudit } from '../utils/auditLogger.js';
 import { notifyUsers } from '../services/notificationService.js';
@@ -65,6 +65,7 @@ router.get('/', async (req, res, next) => {
 
 router.post(
   '/',
+  requireAdmin,
   [body('name').trim().isLength({ min: 2, max: 160 }).withMessage('Project name is required')],
   validateRequest,
   async (req, res, next) => {

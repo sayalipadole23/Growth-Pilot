@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge';
 
 export default function SecurityAuditPage() {
   const [summary, setSummary] = useState({});
+  const [perAdminStats, setPerAdminStats] = useState([]);
   const [logs, setLogs] = useState([]);
   const [activityTypes, setActivityTypes] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
@@ -13,6 +14,8 @@ export default function SecurityAuditPage() {
   const [filters, setFilters] = useState({
     userId: '',
     userName: '',
+    userRole: '',
+    category: '',
     activityType: '',
     ipAddress: '',
     status: '',
@@ -29,6 +32,7 @@ export default function SecurityAuditPage() {
         api.get('/audit/logs', { params: filters }),
       ]);
       setSummary(sumRes.data.summary || {});
+      setPerAdminStats(sumRes.data.perAdminStats || []);
       setLogs(logsRes.data.logs || []);
       setActivityTypes(logsRes.data.activityTypes || []);
       setPagination(logsRes.data.pagination || { page: 1, totalPages: 1, total: 0 });
@@ -85,6 +89,77 @@ export default function SecurityAuditPage() {
         ))}
       </div>
 
+      {/* Per-Admin Activity & Failure Breakdown */}
+      <div className="gp-card p-3 p-md-4">
+        <div className="d-flex justify-content-between align-items-center mb-2">
+          <h6 className="fw-bold mb-0">Each Admin&apos;s Activity, Logins &amp; Failure Audit Summary</h6>
+          <div className="d-flex gap-2">
+            <button
+              type="button"
+              className={`btn btn-sm ${filters.userRole === 'ADMIN' ? 'btn-primary' : 'btn-outline-primary'}`}
+              onClick={() => setFilters({ ...filters, userRole: filters.userRole === 'ADMIN' ? '' : 'ADMIN', page: 1 })}
+            >
+              {filters.userRole === 'ADMIN' ? 'Showing All Admin Logs' : 'Filter All Admin Logs'}
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${filters.status === 'FAILURE' ? 'btn-danger' : 'btn-outline-danger'}`}
+              onClick={() => setFilters({ ...filters, status: filters.status === 'FAILURE' ? '' : 'FAILURE', page: 1 })}
+            >
+              {filters.status === 'FAILURE' ? 'Showing Failures' : `Failures Only (${summary.totalFailures ?? 0})`}
+            </button>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Admin ID</th>
+                <th>Name &amp; Email</th>
+                <th>Last Login</th>
+                <th>Last IP</th>
+                <th>Total Logs</th>
+                <th>Admin Actions</th>
+                <th>Failures</th>
+                <th className="text-end">Inspect</th>
+              </tr>
+            </thead>
+            <tbody>
+              {perAdminStats.map((adm) => (
+                <tr key={adm._id}>
+                  <td className="font-mono small fw-bold">{adm.userCode}</td>
+                  <td className="small">
+                    <div className="fw-semibold">{adm.name}</div>
+                    <div className="text-muted" style={{ fontSize: '0.72rem' }}>{adm.email}</div>
+                  </td>
+                  <td className="small text-muted">{adm.lastLogin ? new Date(adm.lastLogin).toLocaleString() : 'Never'}</td>
+                  <td className="font-mono small">{adm.lastLoginIp}</td>
+                  <td className="small fw-semibold">{adm.totalActivities}</td>
+                  <td className="small">{adm.adminActions}</td>
+                  <td>
+                    <span className={`badge ${adm.failureCount > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'}`}>
+                      {adm.failureCount}
+                    </span>
+                  </td>
+                  <td className="text-end">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary"
+                      onClick={() => setFilters({ ...filters, userId: adm.userCode, userRole: 'ADMIN', page: 1 })}
+                    >
+                      View Logs
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!perAdminStats.length && (
+                <tr><td colSpan={8} className="text-center small text-muted py-3">No Admin accounts found.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Filter Bar */}
       <div className="gp-card p-3">
         <div className="row g-2">
@@ -94,18 +169,32 @@ export default function SecurityAuditPage() {
           <div className="col-md-2">
             <input className="form-control form-control-sm" placeholder="User Name" value={filters.userName} onChange={(e) => setFilters({ ...filters, userName: e.target.value, page: 1 })} />
           </div>
+          <div className="col-md-1">
+            <select className="form-select form-select-sm" value={filters.userRole} onChange={(e) => setFilters({ ...filters, userRole: e.target.value, page: 1 })}>
+              <option value="">Role</option>
+              <option value="ADMIN">ADMIN</option>
+              <option value="USER">USER</option>
+              <option value="GUEST">GUEST</option>
+            </select>
+          </div>
+          <div className="col-md-2">
+            <select className="form-select form-select-sm" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value, page: 1 })}>
+              <option value="">All Categories</option>
+              {['AUTH', 'ADMIN_ACTIVITY', 'USER_ACTIVITY', 'SECURITY', 'API'].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
           <div className="col-md-2">
             <select className="form-select form-select-sm" value={filters.activityType} onChange={(e) => setFilters({ ...filters, activityType: e.target.value, page: 1 })}>
               <option value="">All Activities</option>
               {activityTypes.map((t) => <option key={t}>{t}</option>)}
             </select>
           </div>
-          <div className="col-md-2">
-            <input className="form-control form-control-sm" placeholder="IP Address" value={filters.ipAddress} onChange={(e) => setFilters({ ...filters, ipAddress: e.target.value, page: 1 })} />
-          </div>
           <div className="col-md-1">
+            <input className="form-control form-control-sm" placeholder="IP" value={filters.ipAddress} onChange={(e) => setFilters({ ...filters, ipAddress: e.target.value, page: 1 })} />
+          </div>
+          <div className="col-md-2">
             <select className="form-select form-select-sm" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
-              <option value="">Status</option>
+              <option value="">All Status</option>
               <option value="SUCCESS">SUCCESS</option>
               <option value="FAILURE">FAILURE</option>
               <option value="ALERT">ALERT</option>

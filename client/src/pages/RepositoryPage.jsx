@@ -194,14 +194,16 @@ export default function RepositoryPage() {
             Centralized Google Drive-style workspace across My Projects, Admin Resources, Client Workspace &amp; Monthly Workspace.
           </p>
         </div>
-        <div className="d-flex flex-wrap gap-2">
-          <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setShowNewFolder(true)}>
-            <FolderPlus size={15} className="me-1" /> New Folder
-          </button>
-          <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowNewProject(true)}>
-            <Plus size={15} className="me-1" /> New Project
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="d-flex flex-wrap gap-2">
+            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setShowNewFolder(true)}>
+              <FolderPlus size={15} className="me-1" /> New Folder
+            </button>
+            <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowNewProject(true)}>
+              <Plus size={15} className="me-1" /> New Project
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="row g-3">
@@ -244,15 +246,17 @@ export default function RepositoryPage() {
                       </button>
                       <StatusBadge status={p.status} />
                     </div>
-                    <select
-                      className="form-select form-select-sm mt-2"
-                      value={p.status}
-                      onChange={(e) => updateProjectProgress(p, e.target.value)}
-                    >
-                      {['Pending', 'In Progress', 'Under Review', 'Completed'].map((st) => (
-                        <option key={st}>{st}</option>
-                      ))}
-                    </select>
+                    {isAdmin && (
+                      <select
+                        className="form-select form-select-sm mt-2"
+                        value={p.status}
+                        onChange={(e) => updateProjectProgress(p, e.target.value)}
+                      >
+                        {['Pending', 'In Progress', 'Under Review', 'Completed'].map((st) => (
+                          <option key={st}>{st}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 ))}
               </div>
@@ -376,7 +380,7 @@ export default function RepositoryPage() {
                           <Folder size={18} className="text-primary flex-shrink-0" />
                           <span className="small fw-semibold text-truncate">{f.name}</span>
                         </button>
-                        {!f.isSystem && (
+                        {isAdmin && !f.isSystem && (
                           <div className="d-flex gap-1">
                             <button
                               type="button"

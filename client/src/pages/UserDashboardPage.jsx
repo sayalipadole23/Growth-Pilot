@@ -107,22 +107,7 @@ export default function UserDashboardPage() {
       </div>
 
       <div className="row g-3">
-        <div className="col-lg-4">
-          <div className="gp-card p-3 h-100">
-            <h6 className="fw-bold mb-3">Recent Activities</h6>
-            <div className="d-flex flex-column gap-2">
-              {(data?.recentActivities || []).map((a) => (
-                <div key={a._id} className="p-2 rounded border">
-                  <div className="small fw-semibold">{a.activityType}</div>
-                  <div className="text-muted" style={{ fontSize: '0.74rem' }}>{a.description}</div>
-                </div>
-              ))}
-              {!data?.recentActivities?.length && <div className="small text-muted">No recent activity logged.</div>}
-            </div>
-          </div>
-        </div>
-
-        <div className="col-lg-4">
+        <div className="col-lg-6">
           <div className="gp-card p-3 h-100">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h6 className="fw-bold mb-0">Recent Documents</h6>
@@ -143,7 +128,7 @@ export default function UserDashboardPage() {
           </div>
         </div>
 
-        <div className="col-lg-4">
+        <div className="col-lg-6">
           <div className="gp-card p-3 h-100">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h6 className="fw-bold mb-0">Notifications</h6>

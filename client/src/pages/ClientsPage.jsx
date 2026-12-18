@@ -51,6 +51,17 @@ export default function ClientsPage() {
   const [reqDueDate, setReqDueDate] = useState('');
   const [noteTitle, setNoteTitle] = useState('');
   const [noteSummary, setNoteSummary] = useState('');
+  const [allReportedReqs, setAllReportedReqs] = useState([]);
+
+  const loadAllReportedReqs = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const { data } = await api.get('/clients/requirements/all');
+      setAllReportedReqs(data.requirements || []);
+    } catch {
+      // ignore
+    }
+  }, [isAdmin]);
 
   const loadClients = useCallback(async () => {
     try {
@@ -84,6 +95,10 @@ export default function ClientsPage() {
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    loadAllReportedReqs();
+  }, [loadAllReportedReqs]);
 
   useEffect(() => {
     api.get('/users/assignable').then((res) => setAssignableUsers(res.data.users || [])).catch(() => {});
@@ -158,6 +173,7 @@ export default function ClientsPage() {
       });
       toast.success('Requirement fulfillment updated');
       loadDetail();
+      loadAllReportedReqs();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update requirement');
     }
@@ -241,6 +257,60 @@ export default function ClientsPage() {
           )}
         </div>
       </div>
+
+      {isAdmin && allReportedReqs.length > 0 && (
+        <div className="gp-card p-3 p-md-4">
+          <div className="d-flex justify-content-between align-items-center mb-2">
+            <h6 className="fw-bold mb-0">User-Reported Client Requirements (Visible to All Admins)</h6>
+            <span className="badge bg-primary-subtle text-primary">{allReportedReqs.length} total</span>
+          </div>
+          <div className="table-responsive" style={{ maxHeight: 220 }}>
+            <table className="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Company / Project</th>
+                  <th>Requirement</th>
+                  <th>Reported By</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th className="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allReportedReqs.map((r) => (
+                  <tr key={r._id}>
+                    <td className="small">
+                      <strong>{r.client?.companyName || 'Client'}</strong>
+                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>{r.client?.projectName}</div>
+                    </td>
+                    <td className="small">
+                      <div className="fw-semibold">{r.title}</div>
+                      {r.description && <div className="text-muted text-truncate" style={{ maxWidth: 280 }}>{r.description}</div>}
+                    </td>
+                    <td className="small">{r.submittedByName || r.createdBy?.name || 'User'}</td>
+                    <td><span className="badge bg-info-subtle text-info">{r.priority}</span></td>
+                    <td><StatusBadge status={r.status} /></td>
+                    <td className="text-end">
+                      {r.client?._id && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() => {
+                            setSelectedId(r.client._id);
+                            setActiveTab('requirements');
+                          }}
+                        >
+                          Fulfill / View
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="row g-3">
         <div className="col-lg-4">

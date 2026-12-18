@@ -53,6 +53,21 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+router.get('/requirements/all', requireAdmin, async (req, res, next) => {
+  try {
+    const { status = '' } = req.query;
+    const filter = status ? { status } : {};
+    const requirements = await ClientRequirement.find(filter)
+      .populate('client', 'clientCode companyName projectName status')
+      .populate('createdBy', 'name email userCode role')
+      .sort({ createdAt: -1 })
+      .limit(200);
+    res.json({ requirements });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/:id', async (req, res, next) => {
   try {
     const client = await Client.findById(req.params.id)
@@ -421,6 +436,9 @@ router.post('/:id/requirements', async (req, res, next) => {
     });
 
     client.history.unshift({ action: `Added requirement: ${requirement.title}`, actorName: req.user.name });
+    if (req.user.role !== 'ADMIN' && ['New', 'Onboarding'].includes(client.status)) {
+      client.status = 'Requirements Received';
+    }
     await client.save();
 
     if (req.user.role !== 'ADMIN') {
