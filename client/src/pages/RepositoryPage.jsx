@@ -320,43 +320,45 @@ export default function RepositoryPage() {
               </div>
             </div>
 
-            {/* Drag and Drop Upload */}
-            <div
-              className={`gp-dropzone p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3 ${dragging ? 'dragging' : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                handleUploadFiles(e.dataTransfer.files);
-              }}
-            >
-              <div className="d-flex align-items-center gap-3">
-                <CloudUpload size={28} className="text-primary flex-shrink-0" />
-                <div>
-                  <div className="small fw-bold">Drag &amp; drop files here to upload into {breadcrumbs.at(-1)?.name || section}</div>
-                  <div className="text-muted" style={{ fontSize: '0.75rem' }}>
-                    Supports multi-file upload (PDF, DOCX, XLSX, Images, Videos, ZIP, Source Code)
+            {/* Drag and Drop Upload (Admin Only) */}
+            {isAdmin && (
+              <div
+                className={`gp-dropzone p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3 ${dragging ? 'dragging' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  handleUploadFiles(e.dataTransfer.files);
+                }}
+              >
+                <div className="d-flex align-items-center gap-3">
+                  <CloudUpload size={28} className="text-primary flex-shrink-0" />
+                  <div>
+                    <div className="small fw-bold">Drag &amp; drop files here to upload into {breadcrumbs.at(-1)?.name || section}</div>
+                    <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                      Supports multi-file upload (PDF, DOCX, XLSX, Images, Videos, ZIP, Source Code)
+                    </div>
                   </div>
                 </div>
+                <div className="d-flex align-items-center gap-2">
+                  <input
+                    type="date"
+                    className="form-control form-control-sm w-auto"
+                    value={workDate}
+                    onChange={(e) => setWorkDate(e.target.value)}
+                    title="Custom Work Date for Monthly Workspace filing"
+                  />
+                  <label className="btn btn-sm btn-gp-primary mb-0">
+                    Browse Files
+                    <input type="file" multiple hidden onChange={(e) => handleUploadFiles(e.target.files)} />
+                  </label>
+                </div>
               </div>
-              <div className="d-flex align-items-center gap-2">
-                <input
-                  type="date"
-                  className="form-control form-control-sm w-auto"
-                  value={workDate}
-                  onChange={(e) => setWorkDate(e.target.value)}
-                  title="Custom Work Date for Monthly Workspace filing"
-                />
-                <label className="btn btn-sm btn-gp-primary mb-0">
-                  Browse Files
-                  <input type="file" multiple hidden onChange={(e) => handleUploadFiles(e.target.files)} />
-                </label>
-              </div>
-            </div>
+            )}
 
             {/* Subfolders Grid */}
             {folders.length > 0 && (
@@ -434,25 +436,29 @@ export default function RepositoryPage() {
                           <a href={`/api/repository/files/${f._id}/download`} className="btn btn-outline-primary" title="Download">
                             <Download size={14} />
                           </a>
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary"
-                            onClick={() => {
-                              setRenameTarget({ kind: 'file', item: f });
-                              setRenameText(f.originalName);
-                            }}
-                            title="Rename"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={() => setDeleteTarget({ kind: 'file', item: f })}
-                            title="Delete"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary"
+                                onClick={() => {
+                                  setRenameTarget({ kind: 'file', item: f });
+                                  setRenameText(f.originalName);
+                                }}
+                                title="Rename"
+                              >
+                                <Edit3 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                onClick={() => setDeleteTarget({ kind: 'file', item: f })}
+                                title="Delete"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -460,7 +466,7 @@ export default function RepositoryPage() {
                   {!files.length && (
                     <tr>
                       <td colSpan={6} className="text-center small text-muted py-4">
-                        No files in this directory yet. Drop files above or select another folder.
+                        No files in this directory yet.{isAdmin ? ' Drop files above or select another folder.' : ''}
                       </td>
                     </tr>
                   )}

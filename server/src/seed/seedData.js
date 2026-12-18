@@ -19,6 +19,10 @@ import { encryptSecret, maskApiKey } from '../utils/crypto.js';
 export async function seedDatabase() {
   const existingAdmin = await User.findOne({ email: 'admin@growthpilot.io' });
   if (existingAdmin) {
+    if (existingAdmin.role !== 'ADMIN') {
+      existingAdmin.role = 'ADMIN';
+      await existingAdmin.save();
+    }
     await ensureWorkspaceDefaults(existingAdmin._id);
     return;
   }

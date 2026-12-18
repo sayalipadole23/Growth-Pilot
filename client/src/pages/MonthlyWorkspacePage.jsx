@@ -6,6 +6,7 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 
 const MONTHS = [
@@ -14,6 +15,7 @@ const MONTHS = [
 ];
 
 export default function MonthlyWorkspacePage() {
+  const { isAdmin } = useAuth();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -176,7 +178,7 @@ export default function MonthlyWorkspacePage() {
         </div>
       ) : (
         <div className="row g-3">
-          <div className="col-lg-7">
+          <div className={isAdmin ? 'col-lg-7' : 'col-12'}>
             <div className="gp-card p-3 p-md-4 h-100">
               <h6 className="fw-bold mb-3">Annual Monthly Progress ({year})</h6>
               <div style={{ height: 250 }}>
@@ -195,28 +197,30 @@ export default function MonthlyWorkspacePage() {
             </div>
           </div>
 
-          <div className="col-lg-5">
-            <form className="gp-card p-3 p-md-4 h-100 d-flex flex-column gap-2" onSubmit={handleAddRecord}>
-              <h6 className="fw-bold mb-1"><Plus size={16} className="me-1" /> Add Monthly Work Record</h6>
-              <p className="small text-muted mb-1">Select any custom Work Date; GROWTHPILOT files it into that month automatically.</p>
-              <div className="row g-2">
-                <div className="col-6">
-                  <input type="date" className="form-control form-control-sm" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required />
+          {isAdmin && (
+            <div className="col-lg-5">
+              <form className="gp-card p-3 p-md-4 h-100 d-flex flex-column gap-2" onSubmit={handleAddRecord}>
+                <h6 className="fw-bold mb-1"><Plus size={16} className="me-1" /> Add Monthly Work Record</h6>
+                <p className="small text-muted mb-1">Select any custom Work Date; GROWTHPILOT files it into that month automatically.</p>
+                <div className="row g-2">
+                  <div className="col-6">
+                    <input type="date" className="form-control form-control-sm" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required />
+                  </div>
+                  <div className="col-6">
+                    <select className="form-select form-select-sm" value={recordType} onChange={(e) => setRecordType(e.target.value)}>
+                      <option value="NOTE">Meeting Note</option>
+                      <option value="REPORT">Monthly Report</option>
+                      <option value="MILESTONE">Milestone</option>
+                      <option value="CLIENT_ACTIVITY">Client Activity</option>
+                    </select>
+                  </div>
                 </div>
-                <div className="col-6">
-                  <select className="form-select form-select-sm" value={recordType} onChange={(e) => setRecordType(e.target.value)}>
-                    <option value="NOTE">Meeting Note</option>
-                    <option value="REPORT">Monthly Report</option>
-                    <option value="MILESTONE">Milestone</option>
-                    <option value="CLIENT_ACTIVITY">Client Activity</option>
-                  </select>
-                </div>
-              </div>
-              <input className="form-control form-control-sm" placeholder="Record title" value={recordTitle} onChange={(e) => setRecordTitle(e.target.value)} required />
-              <textarea className="form-control form-control-sm" rows={3} placeholder="Summary / notes..." value={recordSummary} onChange={(e) => setRecordSummary(e.target.value)} />
-              <button type="submit" className="btn btn-sm btn-gp-primary mt-auto">Save Monthly Record</button>
-            </form>
-          </div>
+                <input className="form-control form-control-sm" placeholder="Record title" value={recordTitle} onChange={(e) => setRecordTitle(e.target.value)} required />
+                <textarea className="form-control form-control-sm" rows={3} placeholder="Summary / notes..." value={recordSummary} onChange={(e) => setRecordSummary(e.target.value)} />
+                <button type="submit" className="btn btn-sm btn-gp-primary mt-auto">Save Monthly Record</button>
+              </form>
+            </div>
+          )}
         </div>
       )}
 

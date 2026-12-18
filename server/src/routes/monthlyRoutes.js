@@ -4,7 +4,7 @@ import ProjectMember from '../models/ProjectMember.js';
 import File from '../models/File.js';
 import Task from '../models/Task.js';
 import MonthlyRecord from '../models/MonthlyRecord.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { MONTH_NAMES } from '../services/workspaceBootstrap.js';
 import { recordAudit } from '../utils/auditLogger.js';
 
@@ -104,7 +104,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/records', async (req, res, next) => {
+router.post('/records', requireAdmin, async (req, res, next) => {
   try {
     const { title, summary = '', recordType = 'NOTE', workDate = new Date().toISOString(), projectId = null, clientId = null } = req.body;
     if (!title?.trim()) return res.status(400).json({ message: 'Record title is required.' });

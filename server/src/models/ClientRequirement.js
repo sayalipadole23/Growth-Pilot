@@ -15,6 +15,9 @@ const clientRequirementSchema = new mongoose.Schema(
     dueDate: { type: Date, default: null },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     attachments: [{ type: mongoose.Schema.Types.ObjectId, ref: 'File' }],
+    submittedByName: { type: String, default: '' },
+    adminFulfillmentNote: { type: String, default: '' },
+    fulfilledAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true, collection: 'clientRequirements' }

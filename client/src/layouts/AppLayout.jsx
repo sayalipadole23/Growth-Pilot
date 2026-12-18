@@ -24,10 +24,10 @@ import api from '../services/api';
 
 const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Admin Dashboard', icon: LayoutDashboard, group: 'Overview' },
-  { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Workspace' },
-  { to: '/clients', label: 'Client Onboarding', icon: Briefcase, group: 'Workspace' },
-  { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Workspace' },
-  { to: '/admin/uploads', label: 'Admin Uploads', icon: CloudUpload, group: 'Workspace' },
+  { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Files & Uploads' },
+  { to: '/admin/uploads', label: 'Admin Uploads', icon: CloudUpload, group: 'Files & Uploads' },
+  { to: '/clients', label: 'Client Onboarding', icon: Briefcase, group: 'Clients & Schedule' },
+  { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Clients & Schedule' },
   { to: '/admin/security-audit', label: 'Security & Audit', icon: Shield, group: 'Security & AI' },
   { to: '/admin/api-keys', label: 'API Key Manager', icon: KeyRound, group: 'Security & AI' },
   { to: '/ai-support', label: 'AI Support Assistant', icon: Bot, group: 'Security & AI' },
@@ -37,12 +37,12 @@ const ADMIN_NAV = [
 
 const USER_NAV = [
   { to: '/dashboard', label: 'My Dashboard', icon: LayoutDashboard, group: 'Overview' },
-  { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Workspace' },
-  { to: '/clients', label: 'Client Workspace', icon: Briefcase, group: 'Workspace' },
-  { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Workspace' },
-  { to: '/ai-support', label: 'AI Support Assistant', icon: Bot, group: 'Support' },
-  { to: '/notifications', label: 'Notifications', icon: Bell, group: 'System' },
-  { to: '/settings', label: 'User Settings', icon: Settings, group: 'System' },
+  { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Assigned Work' },
+  { to: '/clients', label: 'Client Workspace', icon: Briefcase, group: 'Assigned Work' },
+  { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Assigned Work' },
+  { to: '/ai-support', label: 'AI Support Assistant', icon: Bot, group: 'Support & Alerts' },
+  { to: '/notifications', label: 'Notifications', icon: Bell, group: 'Support & Alerts' },
+  { to: '/settings', label: 'Profile & Settings', icon: Settings, group: 'Preferences' },
 ];
 
 export default function AppLayout() {

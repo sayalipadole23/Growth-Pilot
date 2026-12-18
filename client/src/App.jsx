@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/LoginPage';
@@ -15,7 +16,6 @@ import ApiKeyManagerPage from './pages/ApiKeyManagerPage';
 import AISupportPage from './pages/AISupportPage';
 import NotificationsPage from './pages/NotificationsPage';
 import SettingsPage from './pages/SettingsPage';
-import PrototypeApp from './prototype/PrototypeApp';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { isAuthenticated, isAdmin, loading } = useAuth();
@@ -45,78 +45,72 @@ function RoleHomeRedirect() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/prototype" element={<PrototypeApp />} />
-        <Route
-          path="/*"
-          element={
-            <AuthProvider>
-              <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
-              <Routes>
-                <Route
-                  path="login"
-                  element={
-                    <PublicRoute>
-                      <LoginPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/"
-                  element={
-                    <ProtectedRoute>
-                      <AppLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  <Route index element={<RoleHomeRedirect />} />
-                  <Route
-                    path="admin/dashboard"
-                    element={
-                      <ProtectedRoute adminOnly>
-                        <AdminDashboardPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route path="dashboard" element={<UserDashboardPage />} />
-                  <Route path="repository" element={<RepositoryPage />} />
-                  <Route path="clients" element={<ClientsPage />} />
-                  <Route path="monthly" element={<MonthlyWorkspacePage />} />
-                  <Route
-                    path="admin/uploads"
-                    element={
-                      <ProtectedRoute adminOnly>
-                        <AdminUploadsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/security-audit"
-                    element={
-                      <ProtectedRoute adminOnly>
-                        <SecurityAuditPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/api-keys"
-                    element={
-                      <ProtectedRoute adminOnly>
-                        <ApiKeyManagerPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route path="ai-support" element={<AISupportPage />} />
-                  <Route path="notifications" element={<NotificationsPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </AuthProvider>
-          }
-        />
-      </Routes>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicRoute>
+                  <LoginPage />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<RoleHomeRedirect />} />
+              <Route
+                path="admin/dashboard"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <AdminDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="dashboard" element={<UserDashboardPage />} />
+              <Route path="repository" element={<RepositoryPage />} />
+              <Route path="clients" element={<ClientsPage />} />
+              <Route path="monthly" element={<MonthlyWorkspacePage />} />
+              <Route
+                path="admin/uploads"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <AdminUploadsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin/security-audit"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <SecurityAuditPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin/api-keys"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <ApiKeyManagerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="ai-support" element={<AISupportPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

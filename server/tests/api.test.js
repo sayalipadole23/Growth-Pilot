@@ -74,9 +74,26 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
       .get('/api/api-keys')
       .set('Authorization', `Bearer ${userToken}`);
     assert.equal(keysDenied.status, 403);
+
+    // USER must be blocked from Admin Session Management & mismatched role login
+    const sessionsDenied = await request(app)
+      .get('/api/auth/sessions')
+      .set('Authorization', `Bearer ${userToken}`);
+    assert.equal(sessionsDenied.status, 403);
+
+    const roleMismatch = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'rahul@growthpilot.io', password: 'User@123', expectedRole: 'ADMIN' });
+    assert.equal(roleMismatch.status, 403);
+
+    const regAdmin = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'New Admin', email: 'newadmin@growthpilot.io', password: 'Password@123', role: 'ADMIN' });
+    assert.equal(regAdmin.status, 201);
+    assert.equal(regAdmin.body.user.role, 'ADMIN');
   });
 
-  it('Creates project with 4 subfolders, uploads & downloads file', async () => {
+  it('Creates project with 4 subfolders, blocks User upload, allows Admin upload & User download', async () => {
     const projRes = await request(app)
       .post('/api/projects')
       .set('Authorization', `Bearer ${userToken}`)
@@ -96,9 +113,20 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
     assert.ok(folderNames.includes('Screenshots'));
     assert.ok(folderNames.includes('Reports'));
 
-    const uploadRes = await request(app)
+    // USER is blocked from uploading documents
+    const userUploadDenied = await request(app)
       .post('/api/repository/files/upload')
       .set('Authorization', `Bearer ${userToken}`)
+      .field('section', 'My Projects')
+      .field('folderId', rootFolderId)
+      .field('projectId', projectId)
+      .attach('files', Buffer.from('blocked'), 'blocked.txt');
+    assert.equal(userUploadDenied.status, 403);
+
+    // ADMIN uploads document into project, USER downloads it
+    const uploadRes = await request(app)
+      .post('/api/repository/files/upload')
+      .set('Authorization', `Bearer ${adminToken}`)
       .field('section', 'My Projects')
       .field('folderId', rootFolderId)
       .field('projectId', projectId)
@@ -123,19 +151,73 @@ describe('GROWTHPILOT Full-Stack Backend API & Security Tests', () => {
         projectName: 'Orbit Cloud Portal',
         budget: 45000,
         status: 'Onboarding',
+        initialRequirements: [
+          {
+            title: 'SSO Authentication',
+            description: 'Support role-isolated login and session management.',
+            priority: 'High',
+          },
+        ],
       });
     assert.equal(clientRes.status, 201);
     const clientId = clientRes.body.client._id;
 
+    const clientDetail = await request(app)
+      .get(`/api/clients/${clientId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(clientDetail.status, 200);
+    assert.equal(clientDetail.body.requirements.length, 1);
+    assert.equal(clientDetail.body.requirements[0].title, 'SSO Authentication');
+
     const reqRes = await request(app)
       .post(`/api/clients/${clientId}/requirements`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ title: 'Audit CSV export', priority: 'High' });
+      .send({
+        title: 'Audit CSV export',
+        description: 'Client needs downloadable monthly CSV audit logs.',
+        priority: 'High',
+      });
     assert.equal(reqRes.status, 201);
+
+    // Client / User submits a project requirement request for Admin to fulfill
+    const userSubmitReq = await request(app)
+      .post('/api/clients/submit-requirement')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        companyName: 'Horizon Labs',
+        projectName: 'Horizon Billing App',
+        title: 'Automated invoice PDF export',
+        description: 'Need monthly invoice generation for all client accounts.',
+        priority: 'High',
+      });
+    assert.equal(userSubmitReq.status, 201);
+    const submittedClientId = userSubmitReq.body.client._id;
+    const submittedReqId = userSubmitReq.body.requirement._id;
+
+    // Non-admin User cannot mark their own requirement fulfilled; Admin fulfills it
+    const userFulfillDenied = await request(app)
+      .patch(`/api/clients/${submittedClientId}/requirements/${submittedReqId}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ status: 'Completed' });
+    assert.equal(userFulfillDenied.status, 403);
+
+    const adminFulfill = await request(app)
+      .patch(`/api/clients/${submittedClientId}/requirements/${submittedReqId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'Completed', adminFulfillmentNote: 'Implemented and deployed invoice PDF module.' });
+    assert.equal(adminFulfill.status, 200);
+    assert.equal(adminFulfill.body.requirement.status, 'Completed');
+    assert.match(adminFulfill.body.requirement.adminFulfillmentNote, /Implemented/i);
+
+    const userMonthDenied = await request(app)
+      .post('/api/monthly/records')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ title: 'Blocked User Record', recordType: 'NOTE', workDate: '2026-03-14' });
+    assert.equal(userMonthDenied.status, 403);
 
     const monthRes = await request(app)
       .post('/api/monthly/records')
-      .set('Authorization', `Bearer ${userToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ title: 'March Milestone', recordType: 'MILESTONE', workDate: '2026-03-14' });
     assert.equal(monthRes.status, 201);
     assert.equal(monthRes.body.record.month, 3);

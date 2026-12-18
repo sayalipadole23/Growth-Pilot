@@ -39,8 +39,8 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('gp:unauthorized', onUnauthorized);
   }, []);
 
-  const login = async ({ email, password, rememberMe }) => {
-    const { data } = await api.post('/auth/login', { email, password, rememberMe });
+  const login = async ({ email, password, rememberMe, expectedRole }) => {
+    const { data } = await api.post('/auth/login', { email, password, rememberMe, expectedRole });
     if (data.token) localStorage.setItem('gp_token', data.token);
     setUser(data.user);
     setSessionId(data.sessionId);
@@ -48,8 +48,8 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async ({ name, email, password, department }) => {
-    const { data } = await api.post('/auth/register', { name, email, password, department });
+  const register = async ({ name, email, password, department, role = 'USER' }) => {
+    const { data } = await api.post('/auth/register', { name, email, password, department, role });
     return data;
   };
 

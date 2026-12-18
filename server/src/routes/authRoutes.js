@@ -8,7 +8,7 @@ import Role from '../models/Role.js';
 import UserSession from '../models/UserSession.js';
 import AuditLog from '../models/AuditLog.js';
 import SystemSetting from '../models/SystemSetting.js';
-import { requireAuth, getJwtSecret } from '../middleware/auth.js';
+import { requireAuth, requireAdmin, getJwtSecret } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { recordAudit } from '../utils/auditLogger.js';
 import { extractClientIp, parseDeviceInfo } from '../utils/requestMeta.js';
@@ -49,24 +49,27 @@ router.post(
     body('name').trim().isLength({ min: 2, max: 120 }).withMessage('Name must be 2–120 characters'),
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('role').optional().isIn(['ADMIN', 'USER']).withMessage('Role must be ADMIN or USER'),
   ],
   validateRequest,
   async (req, res, next) => {
     try {
-      const { name, email, password, department } = req.body;
+      const { name, email, password, department, role = 'USER' } = req.body;
       const existing = await User.findOne({ email });
       if (existing) {
         return res.status(409).json({ message: 'An account with this email already exists.' });
       }
 
-      const userRole = await Role.findOne({ name: 'USER' });
+      const normalizedRole = role === 'ADMIN' ? 'ADMIN' : 'USER';
+      const roleDoc = await Role.findOne({ name: normalizedRole });
       const user = await User.create({
         name,
         email,
         password,
-        role: 'USER',
-        roleRef: userRole?._id,
+        role: normalizedRole,
+        roleRef: roleDoc?._id,
         department: department || 'Engineering',
+        jobTitle: normalizedRole === 'ADMIN' ? 'Workspace Administrator' : 'Workspace Member',
       });
 
       await recordAudit({
@@ -74,12 +77,12 @@ router.post(
         user,
         category: 'AUTH',
         activityType: 'USER_REGISTERED',
-        description: `User registered account (${user.email})`,
+        description: `Registered ${normalizedRole} account (${user.email})`,
         status: 'SUCCESS',
       });
 
       res.status(201).json({
-        message: 'Account created successfully. Please sign in.',
+        message: `${normalizedRole} account created successfully. Please sign in.`,
         user: sanitizeUser(user),
       });
     } catch (err) {
@@ -97,7 +100,7 @@ router.post(
   validateRequest,
   async (req, res, next) => {
     try {
-      const { email, password, rememberMe = false } = req.body;
+      const { email, password, rememberMe = false, expectedRole = '' } = req.body;
       const settings = (await SystemSetting.findOne({ key: 'global' })) || {
         security: { maxFailedLogins: 5, lockoutMinutes: 15, sessionTimeoutHours: 24, rememberMeDays: 14, suspiciousLoginThreshold: 3 },
       };
@@ -116,6 +119,12 @@ router.post(
           isSuspicious: true,
         });
         return res.status(401).json({ message: 'Invalid email or password.' });
+      }
+
+      if (expectedRole && ['ADMIN', 'USER'].includes(expectedRole) && user.role !== expectedRole) {
+        return res.status(403).json({
+          message: `This account is registered as ${user.role}. Please select "${user.role}" on the login screen.`,
+        });
       }
 
       if (!user.isActive) {
@@ -176,6 +185,12 @@ router.post(
         }
 
         return res.status(401).json({ message: 'Invalid email or password.' });
+      }
+
+      if (expectedRole && ['ADMIN', 'USER'].includes(expectedRole) && user.role !== expectedRole) {
+        return res.status(403).json({
+          message: `This account is registered as ${user.role}. Please select "${user.role}" on the login screen.`,
+        });
       }
 
       const clientIp = extractClientIp(req);
@@ -412,26 +427,22 @@ router.put(
   }
 );
 
-router.get('/sessions', requireAuth, async (req, res, next) => {
+router.get('/sessions', requireAuth, requireAdmin, async (_req, res, next) => {
   try {
-    const query = req.user.role === 'ADMIN' && req.query.all === 'true' ? {} : { user: req.user._id };
-    const sessions = await UserSession.find(query)
+    const sessions = await UserSession.find({})
       .populate('user', 'name email userCode role')
       .sort({ lastActivityAt: -1 })
       .limit(50);
-    res.json({ sessions, currentSessionId: req.sessionId });
+    res.json({ sessions, currentSessionId: _req.sessionId });
   } catch (err) {
     next(err);
   }
 });
 
-router.delete('/sessions/:sessionId', requireAuth, async (req, res, next) => {
+router.delete('/sessions/:sessionId', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const session = await UserSession.findOne({ sessionId: req.params.sessionId });
     if (!session) return res.status(404).json({ message: 'Session not found.' });
-    if (String(session.user) !== String(req.user._id) && req.user.role !== 'ADMIN') {
-      return res.status(403).json({ message: 'Forbidden' });
-    }
     session.isActive = false;
     session.revokedAt = new Date();
     await session.save();

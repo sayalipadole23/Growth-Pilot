@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const processes = [];
 
@@ -29,10 +29,16 @@ function startService(name, prefix) {
 startService('SERVER', 'server');
 startService('CLIENT', 'client');
 
+let exiting = false;
 function shutdown() {
+  if (exiting) return;
+  exiting = true;
   for (const p of processes) {
-    if (!p.killed) {
-      p.kill();
+    if (!p.pid) continue;
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else if (!p.killed) {
+      p.kill('SIGTERM');
     }
   }
   process.exit(0);

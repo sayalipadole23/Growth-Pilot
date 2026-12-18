@@ -101,6 +101,10 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
 
     const prevRole = target.role;
     const { name, role, department, jobTitle, isActive } = req.body;
+    const isSelf = String(target._id) === String(req.user._id);
+    if (isSelf && ((role && role !== req.user.role) || isActive === false)) {
+      return res.status(400).json({ message: 'You cannot demote or deactivate your own active Admin account.' });
+    }
     if (name !== undefined) target.name = name;
     if (department !== undefined) target.department = department;
     if (jobTitle !== undefined) target.jobTitle = jobTitle;

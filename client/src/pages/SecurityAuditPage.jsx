@@ -32,8 +32,8 @@ export default function SecurityAuditPage() {
       setLogs(logsRes.data.logs || []);
       setActivityTypes(logsRes.data.activityTypes || []);
       setPagination(logsRes.data.pagination || { page: 1, totalPages: 1, total: 0 });
-    } catch {
-      toast.error('Failed to load Security & Audit logs');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load Security & Audit logs');
     }
   }, [filters]);
 

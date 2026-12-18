@@ -23,7 +23,6 @@ npm run build:client
 
 ## 2. Manual QA Checklist
 
-- **Prototype Check**: Open `/prototype`, switch between Admin & User views, toggle Dark Mode, and test API failover simulation.
 - **Role Isolation**: Log in as `rahul@growthpilot.io` (`User@123`) and verify Admin routes (`/admin/security-audit`, `/admin/api-keys`, `/admin/uploads`) redirect away and backend returns `403`.
 - **Responsive Layout**: Verify collapsible sidebar on desktop and slide-over drawer on mobile (`< 992px`).
 - **File Uploads**: Drag and drop files into Project Repository and verify preview modal + download.

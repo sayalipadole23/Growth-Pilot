@@ -8,7 +8,7 @@ import StatusBadge from '../components/StatusBadge';
 const CLIENT_STATUSES = ['New', 'Onboarding', 'Requirements Received', 'In Progress', 'Under Review', 'Completed'];
 
 export default function ClientsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [clients, setClients] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -19,6 +19,16 @@ export default function ClientsPage() {
 
   // Forms
   const [showOnboard, setShowOnboard] = useState(false);
+  const [showClientSubmit, setShowClientSubmit] = useState(false);
+  const [submitForm, setSubmitForm] = useState({
+    companyName: '',
+    projectName: '',
+    title: '',
+    description: '',
+    priority: 'Medium',
+    dueDate: '',
+  });
+  const [fulfillmentDrafts, setFulfillmentDrafts] = useState({});
   const [form, setForm] = useState({
     clientName: '',
     companyName: '',
@@ -33,9 +43,12 @@ export default function ClientsPage() {
     requiredTechnologies: 'React, Node.js, MongoDB',
     status: 'Onboarding',
     assignedUsers: [],
+    initialRequirements: [{ title: '', description: '', priority: 'Medium' }],
   });
   const [reqTitle, setReqTitle] = useState('');
+  const [reqDescription, setReqDescription] = useState('');
   const [reqPriority, setReqPriority] = useState('Medium');
+  const [reqDueDate, setReqDueDate] = useState('');
   const [noteTitle, setNoteTitle] = useState('');
   const [noteSummary, setNoteSummary] = useState('');
 
@@ -82,6 +95,22 @@ export default function ClientsPage() {
       const { data } = await api.post('/clients', form);
       toast.success(`Client "${data.client.companyName}" onboarded`);
       setShowOnboard(false);
+      setForm({
+        clientName: '',
+        companyName: '',
+        email: '',
+        phoneNumber: '',
+        website: '',
+        projectName: '',
+        projectDescription: '',
+        projectCategory: 'Web Application',
+        budget: '',
+        expectedDeadline: '',
+        requiredTechnologies: 'React, Node.js, MongoDB',
+        status: 'Onboarding',
+        assignedUsers: [],
+        initialRequirements: [{ title: '', description: '', priority: 'Medium' }],
+      });
       setSelectedId(data.client._id);
       loadClients();
     } catch (err) {
@@ -105,21 +134,51 @@ export default function ClientsPage() {
     e.preventDefault();
     if (!detail?.client || !reqTitle.trim()) return;
     try {
-      await api.post(`/clients/${detail.client._id}/requirements`, { title: reqTitle, priority: reqPriority });
+      await api.post(`/clients/${detail.client._id}/requirements`, {
+        title: reqTitle,
+        description: reqDescription,
+        priority: reqPriority,
+        dueDate: reqDueDate || null,
+      });
       setReqTitle('');
-      toast.success('Requirement added');
+      setReqDescription('');
+      setReqDueDate('');
+      toast.success('Project requirement saved');
       loadDetail();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to add requirement');
     }
   };
 
-  const updateReqStatus = async (reqId, status) => {
+  const updateReqFulfillment = async (reqId, status, adminFulfillmentNote) => {
     try {
-      await api.patch(`/clients/${detail.client._id}/requirements/${reqId}`, { status });
+      await api.patch(`/clients/${detail.client._id}/requirements/${reqId}`, {
+        status,
+        ...(adminFulfillmentNote !== undefined ? { adminFulfillmentNote } : {}),
+      });
+      toast.success('Requirement fulfillment updated');
       loadDetail();
-    } catch {
-      toast.error('Failed to update requirement');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update requirement');
+    }
+  };
+
+  const handleSubmitClientRequest = async (e) => {
+    e.preventDefault();
+    try {
+      const { data } = await api.post('/clients/submit-requirement', {
+        ...submitForm,
+        clientName: user?.name,
+        email: user?.email,
+      });
+      toast.success('Requirement submitted to Admin for fulfillment');
+      setShowClientSubmit(false);
+      setSubmitForm({ companyName: '', projectName: '', title: '', description: '', priority: 'Medium', dueDate: '' });
+      setSelectedId(data.client._id);
+      loadClients();
+      loadDetail();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not submit requirement');
     }
   };
 
@@ -171,9 +230,13 @@ export default function ClientsPage() {
             <option value="">All Statuses</option>
             {CLIENT_STATUSES.map((s) => <option key={s}>{s}</option>)}
           </select>
-          {isAdmin && (
+          {isAdmin ? (
             <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowOnboard(true)}>
               <Plus size={15} className="me-1" /> Onboard Client
+            </button>
+          ) : (
+            <button type="button" className="btn btn-sm btn-gp-primary" onClick={() => setShowClientSubmit(true)}>
+              <Plus size={15} className="me-1" /> Submit Client Requirement
             </button>
           )}
         </div>
@@ -255,47 +318,140 @@ export default function ClientsPage() {
 
               {activeTab === 'requirements' && (
                 <div>
-                  <form className="row g-2 mb-3" onSubmit={addRequirement}>
-                    <div className="col-md-7">
-                      <input className="form-control form-control-sm" placeholder="Add new client requirement..." value={reqTitle} onChange={(e) => setReqTitle(e.target.value)} required />
+                  <form className="p-3 rounded-3 border mb-3 d-flex flex-column gap-2" style={{ background: 'var(--gp-surface-alt)' }} onSubmit={addRequirement}>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <div className="small fw-bold">
+                        {isAdmin ? 'Add Client Requirement (To Fulfill)' : 'Write Your Project Requirement for Admin to Fulfill'}
+                      </div>
+                      <span className="badge bg-info-subtle text-info">Sent to Admin</span>
                     </div>
-                    <div className="col-md-3">
-                      <select className="form-select form-select-sm" value={reqPriority} onChange={(e) => setReqPriority(e.target.value)}>
-                        {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p}>{p}</option>)}
-                      </select>
-                    </div>
-                    <div className="col-md-2">
-                      <button type="submit" className="btn btn-sm btn-gp-primary w-100">Add</button>
-                    </div>
-                  </form>
-                  <div className="d-flex flex-column gap-2">
-                    {detail.requirements?.map((r) => (
-                      <div key={r._id} className="p-2 px-3 rounded border d-flex justify-content-between align-items-center gap-2">
-                        <div>
-                          <div className="small fw-semibold">{r.title}</div>
-                          <div className="text-muted" style={{ fontSize: '0.73rem' }}>Priority: {r.priority}</div>
-                        </div>
-                        <select className="form-select form-select-sm w-auto" value={r.status} onChange={(e) => updateReqStatus(r._id, e.target.value)}>
-                          {['Pending', 'In Progress', 'Under Review', 'Approved', 'Completed'].map((st) => <option key={st}>{st}</option>)}
+                    <div className="row g-2">
+                      <div className="col-md-6">
+                        <input
+                          className="form-control form-control-sm"
+                          placeholder="Requirement title (e.g. Role-based client portal)"
+                          value={reqTitle}
+                          onChange={(e) => setReqTitle(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="col-md-3">
+                        <select className="form-select form-select-sm" value={reqPriority} onChange={(e) => setReqPriority(e.target.value)}>
+                          {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p}>{p}</option>)}
                         </select>
                       </div>
+                      <div className="col-md-3">
+                        <input
+                          type="date"
+                          className="form-control form-control-sm"
+                          value={reqDueDate}
+                          onChange={(e) => setReqDueDate(e.target.value)}
+                          title="Target requirement date"
+                        />
+                      </div>
+                    </div>
+                    <textarea
+                      className="form-control form-control-sm"
+                      rows={3}
+                      placeholder="Write detailed project requirements, scope, deliverables, or client specifications here..."
+                      value={reqDescription}
+                      onChange={(e) => setReqDescription(e.target.value)}
+                    />
+                    <div>
+                      <button type="submit" className="btn btn-sm btn-gp-primary">
+                        <Plus size={14} className="me-1" /> Save Project Requirement
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="d-flex flex-column gap-2">
+                    {detail.requirements?.map((r) => (
+                      <div key={r._id} className="p-3 rounded-3 border d-flex flex-column gap-2">
+                        <div className="d-flex justify-content-between align-items-start gap-3">
+                          <div className="flex-grow-1">
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                              <span className="small fw-bold">{r.title}</span>
+                              <span className={`badge ${r.priority === 'Critical' || r.priority === 'High' ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary'}`}>
+                                {r.priority}
+                              </span>
+                              {r.submittedByName && (
+                                <span className="text-muted" style={{ fontSize: '0.72rem' }}>
+                                  Requested by: {r.submittedByName}
+                                </span>
+                              )}
+                              {r.dueDate && (
+                                <span className="text-muted" style={{ fontSize: '0.72rem' }}>
+                                  Target: {new Date(r.dueDate).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                            {r.description && (
+                              <p className="small text-muted mb-0 mt-1" style={{ whiteSpace: 'pre-wrap' }}>
+                                {r.description}
+                              </p>
+                            )}
+                          </div>
+                          {isAdmin ? (
+                            <select
+                              className="form-select form-select-sm w-auto"
+                              value={r.status}
+                              onChange={(e) => updateReqFulfillment(r._id, e.target.value)}
+                            >
+                              {['Pending', 'In Progress', 'Under Review', 'Approved', 'Completed'].map((st) => <option key={st}>{st}</option>)}
+                            </select>
+                          ) : (
+                            <StatusBadge status={r.status} />
+                          )}
+                        </div>
+
+                        {isAdmin ? (
+                          <div className="d-flex gap-2 pt-2 border-top">
+                            <input
+                              className="form-control form-control-sm"
+                              placeholder="Admin fulfillment note / response for client..."
+                              value={fulfillmentDrafts[r._id] ?? r.adminFulfillmentNote ?? ''}
+                              onChange={(e) => setFulfillmentDrafts({ ...fulfillmentDrafts, [r._id]: e.target.value })}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-primary text-nowrap"
+                              onClick={() => updateReqFulfillment(r._id, r.status, fulfillmentDrafts[r._id] ?? r.adminFulfillmentNote ?? '')}
+                            >
+                              Save Note
+                            </button>
+                          </div>
+                        ) : (
+                          r.adminFulfillmentNote && (
+                            <div className="p-2 rounded bg-success-subtle text-success small">
+                              <strong>Admin Fulfillment Update:</strong> {r.adminFulfillmentNote}
+                            </div>
+                          )
+                        )}
+                      </div>
                     ))}
+                    {!detail.requirements?.length && (
+                      <div className="text-center small text-muted py-3">
+                        No project requirements recorded yet. Write your project requirement above for the Admin to fulfill.
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {activeTab === 'files' && (
                 <div>
-                  <div className="d-flex gap-2 mb-3">
-                    <label className="btn btn-sm btn-gp-primary mb-0">
-                      <Upload size={14} className="me-1" /> Upload Reference Docs / Images / Videos
-                      <input type="file" multiple hidden onChange={(e) => uploadClientFiles(e.target.files, 'Reference Files')} />
-                    </label>
-                    <label className="btn btn-sm btn-outline-primary mb-0">
-                      <Upload size={14} className="me-1" /> Upload Deliverable
-                      <input type="file" multiple hidden onChange={(e) => uploadClientFiles(e.target.files, 'Deliverables')} />
-                    </label>
-                  </div>
+                  {isAdmin && (
+                    <div className="d-flex gap-2 mb-3">
+                      <label className="btn btn-sm btn-gp-primary mb-0">
+                        <Upload size={14} className="me-1" /> Upload Reference Docs / Images / Videos
+                        <input type="file" multiple hidden onChange={(e) => uploadClientFiles(e.target.files, 'Reference Files')} />
+                      </label>
+                      <label className="btn btn-sm btn-outline-primary mb-0">
+                        <Upload size={14} className="me-1" /> Upload Deliverable
+                        <input type="file" multiple hidden onChange={(e) => uploadClientFiles(e.target.files, 'Deliverables')} />
+                      </label>
+                    </div>
+                  )}
                   <div className="d-flex flex-column gap-2">
                     {detail.files?.map((f) => (
                       <div key={f._id} className="p-2 px-3 rounded border d-flex justify-content-between align-items-center">
@@ -373,6 +529,67 @@ export default function ClientsPage() {
                 <div className="col-md-8"><label className="form-label small fw-semibold">Required Technologies (comma-separated)</label><input className="form-control form-control-sm" value={form.requiredTechnologies} onChange={(e) => setForm({ ...form, requiredTechnologies: e.target.value })} /></div>
                 <div className="col-12"><label className="form-label small fw-semibold">Project Description</label><textarea className="form-control form-control-sm" rows={2} value={form.projectDescription} onChange={(e) => setForm({ ...form, projectDescription: e.target.value })} /></div>
                 <div className="col-12">
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <label className="form-label small fw-semibold mb-0">Project Requirements (Client Specifications)</label>
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 text-decoration-none"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          initialRequirements: [...form.initialRequirements, { title: '', description: '', priority: 'Medium' }],
+                        })
+                      }
+                    >
+                      + Add Requirement
+                    </button>
+                  </div>
+                  <div className="d-flex flex-column gap-2" style={{ maxHeight: 200, overflowY: 'auto' }}>
+                    {form.initialRequirements.map((req, idx) => (
+                      <div key={idx} className="p-2 rounded border d-flex flex-column gap-2">
+                        <div className="row g-2">
+                          <div className="col-8">
+                            <input
+                              className="form-control form-control-sm"
+                              placeholder={`Requirement #${idx + 1} title`}
+                              value={req.title}
+                              onChange={(e) => {
+                                const next = [...form.initialRequirements];
+                                next[idx] = { ...next[idx], title: e.target.value };
+                                setForm({ ...form, initialRequirements: next });
+                              }}
+                            />
+                          </div>
+                          <div className="col-4">
+                            <select
+                              className="form-select form-select-sm"
+                              value={req.priority}
+                              onChange={(e) => {
+                                const next = [...form.initialRequirements];
+                                next[idx] = { ...next[idx], priority: e.target.value };
+                                setForm({ ...form, initialRequirements: next });
+                              }}
+                            >
+                              {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p}>{p}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <textarea
+                          className="form-control form-control-sm"
+                          rows={2}
+                          placeholder="Write detailed project requirement from the client..."
+                          value={req.description}
+                          onChange={(e) => {
+                            const next = [...form.initialRequirements];
+                            next[idx] = { ...next[idx], description: e.target.value };
+                            setForm({ ...form, initialRequirements: next });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="col-12">
                   <label className="form-label small fw-semibold">Assign Team Members</label>
                   <div className="border rounded p-2 d-flex flex-wrap gap-2">
                     {assignableUsers.map((u) => (
@@ -397,6 +614,90 @@ export default function ClientsPage() {
               <div className="modal-footer border-0">
                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowOnboard(false)}>Cancel</button>
                 <button type="submit" className="btn btn-sm btn-gp-primary">Onboard Client</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Client Submit Requirement Modal (User / Client) */}
+      {showClientSubmit && (
+        <div className="modal d-block" style={{ background: 'rgba(11,20,55,0.6)', zIndex: 1090 }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <form className="modal-content rounded-4 p-2" onSubmit={handleSubmitClientRequest}>
+              <div className="modal-header border-0">
+                <h6 className="modal-title fw-bold">Submit Project Requirement for Admin Fulfillment</h6>
+                <button type="button" className="btn-close" onClick={() => setShowClientSubmit(false)} />
+              </div>
+              <div className="modal-body d-flex flex-column gap-2">
+                <div className="row g-2">
+                  <div className="col-6">
+                    <label className="form-label small fw-semibold">Company / Organization</label>
+                    <input
+                      className="form-control form-control-sm"
+                      placeholder="e.g. Acme Studio"
+                      value={submitForm.companyName}
+                      onChange={(e) => setSubmitForm({ ...submitForm, companyName: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="form-label small fw-semibold">Project Name</label>
+                    <input
+                      className="form-control form-control-sm"
+                      placeholder="e.g. Customer Dashboard"
+                      value={submitForm.projectName}
+                      onChange={(e) => setSubmitForm({ ...submitForm, projectName: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="row g-2">
+                  <div className="col-7">
+                    <label className="form-label small fw-semibold">Requirement Title</label>
+                    <input
+                      className="form-control form-control-sm"
+                      placeholder="What should the Admin build or fulfill?"
+                      value={submitForm.title}
+                      onChange={(e) => setSubmitForm({ ...submitForm, title: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="col-5">
+                    <label className="form-label small fw-semibold">Priority</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={submitForm.priority}
+                      onChange={(e) => setSubmitForm({ ...submitForm, priority: e.target.value })}
+                    >
+                      {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p}>{p}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="form-label small fw-semibold">Target Deadline</label>
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    value={submitForm.dueDate}
+                    onChange={(e) => setSubmitForm({ ...submitForm, dueDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label small fw-semibold">Detailed Project Requirements</label>
+                  <textarea
+                    className="form-control form-control-sm"
+                    rows={4}
+                    placeholder="Write your full project requirements, features, goals, and deliverables for the Admin to fulfill..."
+                    value={submitForm.description}
+                    onChange={(e) => setSubmitForm({ ...submitForm, description: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="modal-footer border-0">
+                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowClientSubmit(false)}>Cancel</button>
+                <button type="submit" className="btn btn-sm btn-gp-primary">Submit to Admin</button>
               </div>
             </form>
           </div>

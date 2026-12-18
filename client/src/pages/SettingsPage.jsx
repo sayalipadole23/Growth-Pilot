@@ -24,7 +24,6 @@ const USER_TABS = [
   'Change Password',
   'Notification Preferences',
   'Theme Selection',
-  'Session Management',
 ];
 
 export default function SettingsPage() {
@@ -54,16 +53,16 @@ export default function SettingsPage() {
 
   const loadSettings = useCallback(async () => {
     try {
-      const [setRes, sesRes] = await Promise.all([
-        api.get('/settings'),
-        api.get('/auth/sessions', { params: { all: isAdmin ? 'true' : 'false' } }),
-      ]);
+      const setRes = await api.get('/settings');
       setAdminSettings(setRes.data.settings);
-      setSessions(sesRes.data.sessions || []);
-      setCurrentSessionId(sesRes.data.currentSessionId || '');
 
       if (isAdmin) {
-        const usrRes = await api.get('/users');
+        const [sesRes, usrRes] = await Promise.all([
+          api.get('/auth/sessions'),
+          api.get('/users'),
+        ]);
+        setSessions(sesRes.data.sessions || []);
+        setCurrentSessionId(sesRes.data.currentSessionId || '');
         setUsers(usrRes.data.users || []);
       }
     } catch {
@@ -151,7 +150,7 @@ export default function SettingsPage() {
       <div className="col-md-4 col-lg-3">
         <div className="gp-card p-3">
           <div className="small fw-bold text-uppercase text-muted mb-2">
-            {isAdmin ? 'Admin Settings (9)' : 'User Settings (5)'}
+            {isAdmin ? 'Admin Settings (9)' : 'User Settings (4)'}
           </div>
           {tabs.map((t, idx) => (
             <button
@@ -252,14 +251,18 @@ export default function SettingsPage() {
                         <td><span className="badge bg-primary-subtle text-primary">{u.role}</span></td>
                         <td><StatusBadge status={u.isActive ? 'Active' : 'Inactive'} /></td>
                         <td className="text-end">
-                          <div className="btn-group btn-group-sm">
-                            <button type="button" className="btn btn-outline-secondary" onClick={() => toggleUserRole(u)}>
-                              Switch Role
-                            </button>
-                            <button type="button" className="btn btn-outline-danger" onClick={() => setDeleteUserTarget(u)}>
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
+                          {u._id === user?.id ? (
+                            <span className="badge bg-info-subtle text-info">Current Admin</span>
+                          ) : (
+                            <div className="btn-group btn-group-sm">
+                              <button type="button" className="btn btn-outline-secondary" onClick={() => toggleUserRole(u)}>
+                                Switch Role
+                              </button>
+                              <button type="button" className="btn btn-outline-danger" onClick={() => setDeleteUserTarget(u)}>
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -354,7 +357,7 @@ export default function SettingsPage() {
               </form>
             )}
 
-          {tabName === 'Session Management' && (
+          {tabName === 'Session Management' && isAdmin && (
             <div className="table-responsive">
               <table className="table table-sm align-middle mb-0">
                 <thead><tr><th>User</th><th>IP Address</th><th>Device</th><th>Status</th><th>Last Activity</th><th className="text-end">Action</th></tr></thead>

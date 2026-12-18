@@ -33,11 +33,10 @@ GROWTHPILOT is a full-stack MERN + Bootstrap 5 enterprise SaaS workspace where A
 
 ---
 
-## UI/UX Design, Wireframes & Clickable Prototype
+## UI/UX Design & Wireframes
 
 - **Design Blueprint & Screen Navigation**: [`design/UI_UX_ARCHITECTURE.md`](./design/UI_UX_ARCHITECTURE.md)
 - **Editable Excalidraw Wireframes**: [`design/growthpilot-wireframes.excalidraw`](./design/growthpilot-wireframes.excalidraw)
-- **Interactive Clickable Prototype**: Start the client and open `http://localhost:5173/prototype` to switch between Admin & User views, test Light/Dark mode, and click through all 12+ screens.
 
 ---
 

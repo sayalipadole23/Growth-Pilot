@@ -337,3 +337,68 @@ body {
     z-index: 1025;
   }
 }
+
+/* Shared Workspace Tree, Monthly Strip & Calendar Utilities */
+.gp-month-pill {
+  border: 1px solid var(--gp-border);
+  background: var(--gp-surface);
+  color: var(--gp-text-secondary);
+  border-radius: 10px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+
+.gp-month-pill:hover {
+  border-color: var(--gp-blue);
+  color: var(--gp-blue);
+}
+
+.gp-month-pill.active {
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+}
+
+.gp-tree-btn {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--gp-text-secondary);
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gp-tree-btn:hover {
+  background: var(--gp-surface-alt);
+  color: var(--gp-text-primary);
+}
+
+.gp-tree-btn.active {
+  background: var(--gp-blue-soft);
+  color: var(--gp-blue);
+  font-weight: 600;
+}
+
+.gp-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.gp-calendar-cell {
+  min-height: 76px;
+  border: 1px solid var(--gp-border);
+  border-radius: 10px;
+  padding: 0.4rem;
+  background: var(--gp-surface-alt);
+  font-size: 0.75rem;
+}

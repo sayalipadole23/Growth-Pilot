@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Sparkles, Sun, UserPlus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Shield, Sun, User, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
@@ -11,6 +11,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [selectedRole, setSelectedRole] = useState('USER'); // 'USER' | 'ADMIN'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -31,16 +32,23 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const user = await login({ email, password, rememberMe });
+        const user = await login({ email, password, rememberMe, expectedRole: selectedRole });
         toast.success(`Welcome back, ${user.name}`);
         navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
       } else {
-        await register({ name, email, password, department });
-        toast.success('Account registered! Please sign in.');
+        await register({ name, email, password, department, role: selectedRole });
+        toast.success(`${selectedRole} account registered! Please sign in.`);
         setMode('login');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Authentication failed.');
+      const serverMsg = err.response?.data?.message;
+      if (serverMsg) {
+        toast.error(serverMsg);
+      } else if (!err.response || err.response.status >= 500) {
+        toast.error('Cannot reach GROWTHPILOT backend server. Please verify the API server is running.');
+      } else {
+        toast.error('Authentication failed.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -95,13 +103,6 @@ export default function LoginPage() {
               <div><CheckCircle2 size={15} className="me-2 text-info" />Immutable Security &amp; Audit Center</div>
               <div><CheckCircle2 size={15} className="me-2 text-info" />Encrypted API Key Manager with Auto-Failover</div>
             </div>
-
-            <div className="mt-4 pt-3 border-top border-white border-opacity-10 d-flex align-items-center justify-content-between">
-              <span className="small opacity-75">Want to preview UI wireframes?</span>
-              <Link to="/prototype" className="btn btn-sm btn-light fw-semibold">
-                <Sparkles size={14} className="me-1 text-primary" /> Clickable Prototype
-              </Link>
-            </div>
           </div>
 
           <div className="col-lg-6 p-4 p-md-5">
@@ -127,12 +128,43 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <h4 className="fw-bold mb-1">{mode === 'login' ? 'Welcome back to GROWTHPILOT' : 'Create Workspace Account'}</h4>
-            <p className="text-muted small mb-4">
-              {mode === 'login'
-                ? 'Sign in with your email and password to access your authorized workspace.'
-                : 'Register a standard User workspace account (minimum 8-character password).'}
+            <h4 className="fw-bold mb-1">
+              {mode === 'login' ? `Sign in as ${selectedRole === 'ADMIN' ? 'Admin' : 'User'}` : `Create ${selectedRole === 'ADMIN' ? 'Admin' : 'User'} Account`}
+            </h4>
+            <p className="text-muted small mb-3">
+              {selectedRole === 'ADMIN'
+                ? 'Full workspace control: projects, document uploads, client onboarding, audit logs, session management & API keys.'
+                : 'Member workspace: assigned projects, document previews & downloads, monthly tasks, and AI support.'}
             </p>
+
+            {/* Role Selection Option for Login & Signup */}
+            <div className="mb-3">
+              <label className="form-label small fw-semibold d-block">Select Account Role</label>
+              <div className="row g-2">
+                <div className="col-6">
+                  <button
+                    type="button"
+                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
+                      selectedRole === 'USER' ? 'btn-primary' : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setSelectedRole('USER')}
+                  >
+                    <User size={15} /> User
+                  </button>
+                </div>
+                <div className="col-6">
+                  <button
+                    type="button"
+                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
+                      selectedRole === 'ADMIN' ? 'btn-primary' : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setSelectedRole('ADMIN')}
+                  >
+                    <Shield size={15} /> Admin
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <form onSubmit={handleSubmit}>
               {mode === 'register' && (
@@ -225,34 +257,6 @@ export default function LoginPage() {
                 {submitting ? 'Authenticating...' : mode === 'login' ? 'Login to GROWTHPILOT' : 'Create Account'}
               </button>
             </form>
-
-            {mode === 'login' && (
-              <div className="mt-4 pt-3 border-top">
-                <div className="small text-muted mb-2 fw-semibold">Demo Credentials Quick Fill:</div>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-primary flex-fill"
-                    onClick={() => {
-                      setEmail('admin@growthpilot.io');
-                      setPassword('Admin@123');
-                    }}
-                  >
-                    Fill Admin Demo
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary flex-fill"
-                    onClick={() => {
-                      setEmail('rahul@growthpilot.io');
-                      setPassword('User@123');
-                    }}
-                  >
-                    Fill User Demo
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

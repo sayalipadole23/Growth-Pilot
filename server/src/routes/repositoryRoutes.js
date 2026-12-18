@@ -4,7 +4,7 @@ import express from 'express';
 import Folder from '../models/Folder.js';
 import File from '../models/File.js';
 import ProjectMember from '../models/ProjectMember.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { uploadMiddleware } from '../middleware/upload.js';
 import { saveUploadedFile, deleteStoredFile, getLocalFilePath } from '../services/storageService.js';
 import { recordAudit } from '../utils/auditLogger.js';
@@ -217,7 +217,7 @@ router.delete('/folders/:id', async (req, res, next) => {
   }
 });
 
-router.post('/files/upload', uploadMiddleware.array('files', 10), async (req, res, next) => {
+router.post('/files/upload', requireAdmin, uploadMiddleware.array('files', 10), async (req, res, next) => {
   try {
     if (!req.files?.length) {
       return res.status(400).json({ message: 'Please select at least one file to upload.' });
@@ -302,7 +302,7 @@ router.post('/files/upload', uploadMiddleware.array('files', 10), async (req, re
   }
 });
 
-router.patch('/files/:id', async (req, res, next) => {
+router.patch('/files/:id', requireAdmin, async (req, res, next) => {
   try {
     const file = await File.findById(req.params.id);
     if (!file) return res.status(404).json({ message: 'File not found.' });
@@ -319,7 +319,7 @@ router.patch('/files/:id', async (req, res, next) => {
   }
 });
 
-router.delete('/files/:id', async (req, res, next) => {
+router.delete('/files/:id', requireAdmin, async (req, res, next) => {
   try {
     const file = await File.findById(req.params.id);
     if (!file) return res.status(404).json({ message: 'File not found.' });

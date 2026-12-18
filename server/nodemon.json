@@ -1,0 +1,6 @@
+{
+  "watch": ["src"],
+  "ext": "js,mjs,json",
+  "ignore": [".mongodb-data/**", "uploads/**", "tmp_uploads/**", "tests/**"],
+  "delay": "800"
+}
