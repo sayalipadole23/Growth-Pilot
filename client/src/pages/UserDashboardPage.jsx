@@ -84,10 +84,10 @@ export default function UserDashboardPage() {
       <div className="gp-gradient-banner p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <span className="badge bg-white bg-opacity-25">
-              {member?.jobTitle || (member?.role === 'ADMIN' ? 'Administrator' : 'Team Member')}
+            <span className="badge bg-white bg-opacity-25 text-white">
+              {member?.role === 'ADMIN' ? (member?.jobTitle || 'Administrator') : 'USER WORKSPACE'}
             </span>
-            {member?.department && (
+            {member?.role === 'ADMIN' && member?.department && (
               <span className="badge bg-white bg-opacity-25 text-white">{member.department}</span>
             )}
             {isViewingTeammate && (
@@ -223,9 +223,9 @@ export default function UserDashboardPage() {
         </div>
       </div>
 
-      {/* My Projects & Team Directory */}
+      {/* My Projects & Admin Team Directory */}
       <div className="row g-3">
-        <div className="col-lg-6">
+        <div className={isAdmin ? 'col-lg-6' : 'col-12'}>
           <div className="gp-card p-3 p-md-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h6 className="fw-bold mb-0">Assigned &amp; Personal Projects</h6>
@@ -253,51 +253,55 @@ export default function UserDashboardPage() {
           </div>
         </div>
 
-        <div className="col-lg-6">
-          <div className="gp-card p-3 p-md-4 h-100">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <h6 className="fw-bold mb-0"><Users size={16} className="me-2 text-primary" />Team Members (Click to View)</h6>
-              <span className="small text-muted">{data?.teamMembers?.length || 0} members</span>
-            </div>
-            <div className="row g-2">
-              {(data?.teamMembers || []).map((tm) => {
-                const initials = (tm.name || 'TM').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
-                const isSelected = String(tm._id) === String(member?._id);
-                return (
-                  <div key={tm._id} className="col-sm-6">
-                    <button
-                      type="button"
-                      onClick={() => navigate(String(tm._id) === String(user?.id) ? '/dashboard' : `/team/${tm._id}`)}
-                      className={`w-100 text-start text-reset p-2 px-3 rounded-3 border bg-transparent d-flex align-items-center gap-2 gp-card-hover ${
-                        isSelected ? 'border-primary bg-primary bg-opacity-10' : ''
-                      }`}
-                    >
-                      <div
-                        className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
-                        style={{
-                          width: 34,
-                          height: 34,
-                          fontSize: '0.74rem',
-                          background: isSelected
-                            ? 'linear-gradient(135deg, #2563eb, #7c3aed)'
-                            : 'linear-gradient(135deg, #334155, #475569)',
-                        }}
-                      >
-                        {initials}
+        {isAdmin && (
+          <div className="col-lg-6">
+            <div className="gp-card p-3 p-md-4 h-100">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h6 className="fw-bold mb-0"><Users size={16} className="me-2 text-primary" />Admin Team Members (Click to View)</h6>
+                <span className="small text-muted">{(data?.teamMembers || []).filter((t) => t.role === 'ADMIN').length} members</span>
+              </div>
+              <div className="row g-2">
+                {(data?.teamMembers || [])
+                  .filter((tm) => tm.role === 'ADMIN')
+                  .map((tm) => {
+                    const initials = (tm.name || 'TM').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+                    const isSelected = String(tm._id) === String(member?._id);
+                    return (
+                      <div key={tm._id} className="col-sm-6">
+                        <button
+                          type="button"
+                          onClick={() => navigate(String(tm._id) === String(user?.id) ? '/dashboard' : `/team/${tm._id}`)}
+                          className={`w-100 text-start text-reset p-2 px-3 rounded-3 border bg-transparent d-flex align-items-center gap-2 gp-card-hover ${
+                            isSelected ? 'border-primary bg-primary bg-opacity-10' : ''
+                          }`}
+                        >
+                          <div
+                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                            style={{
+                              width: 34,
+                              height: 34,
+                              fontSize: '0.74rem',
+                              background: isSelected
+                                ? 'linear-gradient(135deg, #2563eb, #7c3aed)'
+                                : 'linear-gradient(135deg, #334155, #475569)',
+                            }}
+                          >
+                            {initials}
+                          </div>
+                          <div className="min-w-0 flex-grow-1">
+                            <div className="small fw-bold text-truncate">{tm.name}</div>
+                            <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>
+                              {tm.jobTitle || tm.role}
+                            </div>
+                          </div>
+                        </button>
                       </div>
-                      <div className="min-w-0 flex-grow-1">
-                        <div className="small fw-bold text-truncate">{tm.name}</div>
-                        <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>
-                          {tm.jobTitle || tm.role}
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                );
-              })}
+                    );
+                  })}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="row g-3">
@@ -347,9 +351,17 @@ export default function UserDashboardPage() {
           <div className="gp-card p-3 p-md-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h6 className="fw-bold mb-0">
-                {isViewingTeammate ? `${member?.name}'s Uploaded Files` : 'My Uploaded Files'}
+                {isViewingTeammate
+                  ? `${member?.name}'s Uploaded Files`
+                  : isAdmin
+                    ? 'My Uploaded Files'
+                    : 'Shared & Project Documents'}
               </h6>
-              {!isViewingTeammate && <Link to="/repository" className="small text-decoration-none">Open Repository</Link>}
+              {!isViewingTeammate && (
+                <Link to={isAdmin ? '/repository' : '/shared-resources'} className="small text-decoration-none">
+                  {isAdmin ? 'Open Repository' : 'Shared Resources'}
+                </Link>
+              )}
             </div>
             <div className="d-flex flex-column gap-2">
               {(data?.recentDocuments || []).map((d) => (

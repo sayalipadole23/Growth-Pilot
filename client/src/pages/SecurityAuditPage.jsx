@@ -292,11 +292,11 @@ export default function SecurityAuditPage() {
               <option value="ALERT">ALERT</option>
             </select>
           </div>
-          <div className="col-md-3 d-flex gap-1">
+          <div className="col-md-4 d-flex gap-2">
             <input type="date" className="form-control form-control-sm" value={filters.startDate} onChange={(e) => setFilters({ ...filters, startDate: e.target.value, page: 1 })} />
             <input type="date" className="form-control form-control-sm" value={filters.endDate} onChange={(e) => setFilters({ ...filters, endDate: e.target.value, page: 1 })} />
           </div>
-          <div className="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+          <div className="col-md-6 d-flex flex-wrap justify-content-md-end align-items-center gap-3">
             <label className="form-check small mb-0">
               <input
                 type="checkbox"

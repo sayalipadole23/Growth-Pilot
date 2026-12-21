@@ -67,7 +67,7 @@ export default function SettingsPage() {
     name: '',
     email: '',
     password: '',
-    role: 'ADMIN',
+    role: 'USER',
     department: 'Digital Marketing',
     jobTitle: 'SEO Specialist',
   });
@@ -149,7 +149,7 @@ export default function SettingsPage() {
         name: '',
         email: '',
         password: '',
-        role: 'ADMIN',
+        role: 'USER',
         department: 'Digital Marketing',
         jobTitle: 'SEO Specialist',
       });
@@ -308,14 +308,24 @@ export default function SettingsPage() {
           {/* ADMIN TABS */}
           {tabName === 'User Management' && isAdmin && (
             <div className="d-flex flex-column gap-3">
-              <form className="row g-2 p-3 rounded border" onSubmit={createUser}>
-                <div className="col-md-3"><input className="form-control form-control-sm" placeholder="Full Name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required /></div>
-                <div className="col-md-3"><input type="email" className="form-control form-control-sm" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required /></div>
+              <form className="row g-2 p-3 rounded border align-items-center" onSubmit={createUser}>
+                <div className="col-md-2"><input className="form-control form-control-sm" placeholder="Full Name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required /></div>
+                <div className="col-md-2"><input type="email" className="form-control form-control-sm" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required /></div>
                 <div className="col-md-2"><input type="password" className="form-control form-control-sm" placeholder="Password (8+)" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
                 <div className="col-md-2">
-                  <select className="form-select form-select-sm" value={newUser.jobTitle} onChange={(e) => setNewUser({ ...newUser, jobTitle: e.target.value })}>
-                    {TEAM_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  <select className="form-select form-select-sm" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
                   </select>
+                </div>
+                <div className="col-md-2">
+                  {newUser.role === 'ADMIN' ? (
+                    <select className="form-select form-select-sm" value={newUser.jobTitle} onChange={(e) => setNewUser({ ...newUser, jobTitle: e.target.value })}>
+                      {TEAM_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  ) : (
+                    <input className="form-control form-control-sm" value="Workspace Member" disabled />
+                  )}
                 </div>
                 <div className="col-md-2">
                   <button type="submit" className="btn btn-sm btn-gp-primary w-100" disabled={creatingUser}>
