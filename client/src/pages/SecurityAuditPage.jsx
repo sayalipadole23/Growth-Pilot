@@ -257,20 +257,6 @@ export default function SecurityAuditPage() {
           <div className="col-md-2">
             <input className="form-control form-control-sm" placeholder="User Name" value={filters.userName} onChange={(e) => setFilters({ ...filters, userName: e.target.value, page: 1 })} />
           </div>
-          <div className="col-md-1">
-            <select className="form-select form-select-sm" value={filters.userRole} onChange={(e) => setFilters({ ...filters, userRole: e.target.value, page: 1 })}>
-              <option value="">Role</option>
-              <option value="ADMIN">ADMIN</option>
-              <option value="USER">USER</option>
-              <option value="GUEST">GUEST</option>
-            </select>
-          </div>
-          <div className="col-md-2">
-            <select className="form-select form-select-sm" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value, page: 1 })}>
-              <option value="">All Categories</option>
-              {['AUTH', 'ADMIN_ACTIVITY', 'USER_ACTIVITY', 'SECURITY', 'API'].map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
           <div className="col-md-2">
             <select className="form-select form-select-sm" value={filters.userRole} onChange={(e) => setFilters({ ...filters, userRole: e.target.value, page: 1 })}>
               <option value="">All Roles</option>
