@@ -36,11 +36,13 @@ router.get('/', async (req, res, next) => {
     if (status) filter.status = status;
     if (category) filter.projectCategory = category;
     if (search) {
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(escaped, 'i');
       filter.$or = [
-        { clientName: new RegExp(search, 'i') },
-        { companyName: new RegExp(search, 'i') },
-        { projectName: new RegExp(search, 'i') },
-        { clientCode: new RegExp(search, 'i') },
+        { clientName: rx },
+        { companyName: rx },
+        { projectName: rx },
+        { clientCode: rx },
       ];
     }
 
