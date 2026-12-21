@@ -142,16 +142,28 @@ async function buildMemberDashboard(targetUser, includeNotifications = false) {
   const myProjects = await Project.find(projectFilter).sort({ updatedAt: -1 }).lean();
   const myProjectIds = myProjects.map((p) => p._id);
 
+  const docFilter =
+    targetUser.role === 'ADMIN'
+      ? { uploadedBy: targetUser._id }
+      : {
+          $or: [
+            { uploadedBy: targetUser._id },
+            { project: { $in: myProjectIds } },
+            { assignedUsers: targetUser._id },
+            { isPublicToUsers: true },
+          ],
+        };
+
   const [pendingTasks, completedTasks, recentActivities, recentDocuments, yearUploadedFiles, notifications, teamMembers] = await Promise.all([
     Task.find({ assignedTo: targetUser._id, status: { $ne: 'Completed' } }).sort({ dueDate: 1 }).limit(12).lean(),
     Task.find({ assignedTo: targetUser._id, status: 'Completed' }).sort({ updatedAt: -1 }).limit(12).lean(),
     AuditLog.find({ user: targetUser._id }).sort({ createdAt: -1 }).limit(10).lean(),
-    File.find({ uploadedBy: targetUser._id })
+    File.find(docFilter)
       .populate('uploadedBy', 'name userCode')
       .sort({ createdAt: -1 })
       .limit(10)
       .lean(),
-    File.find({ uploadedBy: targetUser._id, year: new Date().getFullYear() })
+    File.find({ ...docFilter, year: new Date().getFullYear() })
       .select('month')
       .lean(),
     includeNotifications
