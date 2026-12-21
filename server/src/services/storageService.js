@@ -7,6 +7,7 @@ const uploadsDir = path.resolve(process.cwd(), 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 export function isCloudinaryConfigured() {
+  if (process.env.NODE_ENV === 'test') return false;
   return Boolean(
     process.env.CLOUDINARY_CLOUD_NAME &&
       process.env.CLOUDINARY_API_KEY &&

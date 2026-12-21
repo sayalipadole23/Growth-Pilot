@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Sun, UserPlus, Users } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
@@ -11,6 +11,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [selectedRole, setSelectedRole] = useState('USER'); // 'USER' | 'ADMIN'
   const [teamMembers, setTeamMembers] = useState([]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,12 +41,19 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const user = await login({ email, password, rememberMe });
+        const user = await login({ email, password, rememberMe, expectedRole: selectedRole });
         toast.success(`Welcome back, ${user.name}`);
-        navigate('/dashboard');
+        navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
       } else {
-        await register({ name, email, password, department, jobTitle, role: 'ADMIN' });
-        toast.success(`Account created for ${name} (${jobTitle})! Please sign in.`);
+        await register({
+          name,
+          email,
+          password,
+          department,
+          jobTitle: selectedRole === 'ADMIN' ? jobTitle : 'Workspace Member',
+          role: selectedRole,
+        });
+        toast.success(`${selectedRole} account created for ${name}! Please sign in.`);
         setMode('login');
         api.get('/auth/team-members').then((res) => setTeamMembers(res.data.members || [])).catch(() => {});
       }
@@ -110,10 +118,21 @@ export default function LoginPage() {
             </div>
 
             <div className="d-flex flex-column gap-2 small mt-4">
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Role-Based Digital Marketing Team Workspaces</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Google Drive-Style Project Repository</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Immutable Security &amp; Audit Center</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Encrypted API Key Manager with Auto-Failover</div>
+              {selectedRole === 'ADMIN' ? (
+                <>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Role-Based Digital Marketing Team Workspaces</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Google Drive-Style Project Repository</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Immutable Security &amp; Audit Center</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Encrypted API Key Manager with Auto-Failover</div>
+                </>
+              ) : (
+                <>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Assigned Projects &amp; Deadlines</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Shared Resources &amp; Document Downloads</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />Monthly Task &amp; Activity Planner</div>
+                  <div><CheckCircle2 size={15} className="me-2 text-info" />AI Technical Support Assistant</div>
+                </>
+              )}
             </div>
           </div>
 
@@ -141,60 +160,96 @@ export default function LoginPage() {
             </div>
 
             <h4 className="fw-bold mb-1">
-              {mode === 'login' ? 'Sign in to Your Workspace' : 'Create Team Member Account'}
+              {mode === 'login' ? `Sign in as ${selectedRole === 'ADMIN' ? 'Admin' : 'User'}` : `Create ${selectedRole === 'ADMIN' ? 'Admin' : 'User'} Account`}
             </h4>
             <p className="text-muted small mb-3">
-              {mode === 'login'
-                ? 'Click your name & role below or enter your email to open your projects, tasks, and full team workspace.'
-                : 'Create a role-based team member account with full workspace access.'}
+              {selectedRole === 'ADMIN'
+                ? 'Full workspace control: projects, uploads, client onboarding, audit logs, session management & API keys.'
+                : 'Member workspace: assigned projects, shared resources, monthly tasks, and AI support.'}
             </p>
 
-            {mode === 'login' && teamMembers.length > 0 && (
+            {/* User / Admin Role Selection */}
+            <div className="mb-3">
+              <label className="form-label small fw-semibold d-block">Select Account Type</label>
+              <div className="row g-2">
+                <div className="col-6">
+                  <button
+                    type="button"
+                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
+                      selectedRole === 'USER' ? 'btn-primary' : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setSelectedRole('USER')}
+                  >
+                    <User size={15} /> User
+                  </button>
+                </div>
+                <div className="col-6">
+                  <button
+                    type="button"
+                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
+                      selectedRole === 'ADMIN' ? 'btn-primary' : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setSelectedRole('ADMIN')}
+                  >
+                    <Shield size={15} /> Admin
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {mode === 'login' && selectedRole === 'ADMIN' && teamMembers.some((m) => m.role === 'ADMIN') && (
               <div className="mb-3">
                 <label className="form-label small fw-semibold d-flex align-items-center gap-1 mb-2">
-                  <Users size={14} className="text-primary" /> Team Members (Click to Select)
+                  <Users size={14} className="text-primary" /> Admin Team Members (Click to Select)
                 </label>
-                <div className="row g-2" style={{ maxHeight: 170, overflowY: 'auto' }}>
-                  {teamMembers.map((m) => {
-                    const selected = email.toLowerCase() === m.email.toLowerCase();
-                    const initials = (m.name || 'TM')
-                      .split(' ')
-                      .map((p) => p[0])
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase();
-                    return (
-                      <div key={m._id} className="col-sm-6">
-                        <button
-                          type="button"
-                          onClick={() => setEmail(m.email)}
-                          className={`w-100 text-start text-reset p-2 rounded-3 border d-flex align-items-center gap-2 transition ${
-                            selected
-                              ? 'border-primary bg-primary bg-opacity-10 shadow-sm'
-                              : 'bg-transparent'
-                          }`}
-                        >
-                          <div
-                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
-                            style={{
-                              width: 32,
-                              height: 32,
-                              fontSize: '0.72rem',
-                              background: selected
-                                ? 'linear-gradient(135deg, #2563eb, #7c3aed)'
-                                : 'linear-gradient(135deg, #334155, #475569)',
+                <div className="row g-2" style={{ maxHeight: 150, overflowY: 'auto' }}>
+                  {teamMembers
+                    .filter((m) => m.role === 'ADMIN')
+                    .map((m) => {
+                      const selected = email.toLowerCase() === m.email.toLowerCase();
+                      const initials = (m.name || 'TM')
+                        .split(' ')
+                        .map((p) => p[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase();
+                      return (
+                        <div key={m._id} className="col-sm-6">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmail(m.email);
+                              setSelectedRole('ADMIN');
                             }}
+                            className={`w-100 text-start text-reset p-2 rounded-3 border d-flex align-items-center gap-2 transition ${
+                              selected
+                                ? 'border-primary bg-primary bg-opacity-10 shadow-sm'
+                                : 'bg-transparent'
+                            }`}
                           >
-                            {initials}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="fw-semibold text-truncate" style={{ fontSize: '0.8rem' }}>{m.name}</div>
-                            <div className="text-muted text-truncate" style={{ fontSize: '0.69rem' }}>{m.jobTitle || 'Team Member'}</div>
-                          </div>
-                        </button>
-                      </div>
-                    );
-                  })}
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                              style={{
+                                width: 32,
+                                height: 32,
+                                fontSize: '0.72rem',
+                                background: selected
+                                  ? 'linear-gradient(135deg, #2563eb, #7c3aed)'
+                                  : 'linear-gradient(135deg, #334155, #475569)',
+                              }}
+                            >
+                              {initials}
+                            </div>
+                            <div className="min-w-0 flex-grow-1">
+                              <div className="fw-semibold text-truncate" style={{ fontSize: '0.8rem' }}>{m.name}</div>
+                              <div className="text-muted text-truncate" style={{ fontSize: '0.69rem' }}>
+                                {m.jobTitle || 'Administrator'}
+                              </div>
+                            </div>
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               </div>
             )}
@@ -213,35 +268,37 @@ export default function LoginPage() {
                       required
                     />
                   </div>
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Department</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={department}
-                        onChange={(e) => setDepartment(e.target.value)}
-                      />
+                  {selectedRole === 'ADMIN' && (
+                    <div className="row g-2 mb-3">
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">Department</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          value={department}
+                          onChange={(e) => setDepartment(e.target.value)}
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">Admin Team Role</label>
+                        <select className="form-select" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)}>
+                          {[
+                            'SEO Specialist',
+                            'Content Strategist',
+                            'Social Media Manager',
+                            'Paid Ads Specialist',
+                            'Email & CRM Lead',
+                            'Analytics & Growth Lead',
+                            'Brand & Creative Designer',
+                            'Workspace Administrator',
+                            'Project Specialist',
+                          ].map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Team Role</label>
-                      <select className="form-select" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)}>
-                        {[
-                          'SEO Specialist',
-                          'Content Strategist',
-                          'Social Media Manager',
-                          'Paid Ads Specialist',
-                          'Email & CRM Lead',
-                          'Analytics & Growth Lead',
-                          'Brand & Creative Designer',
-                          'Workspace Administrator',
-                          'Project Specialist',
-                        ].map((r) => (
-                          <option key={r} value={r}>{r}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                  )}
                 </>
               )}
 

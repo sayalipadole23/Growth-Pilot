@@ -46,8 +46,8 @@ function sanitizeUser(user) {
 router.get('/team-members', async (_req, res, next) => {
   try {
     const members = await User.find({ isActive: true })
-      .select('name email jobTitle department userCode')
-      .sort({ name: 1 })
+      .select('name email role jobTitle department userCode')
+      .sort({ role: 1, name: 1 })
       .lean();
     res.json({ members });
   } catch (err) {
