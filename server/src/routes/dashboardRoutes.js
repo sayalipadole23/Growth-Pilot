@@ -49,6 +49,7 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
       projectMonthlyAgg,
       fileMonthlyAgg,
       userOverview,
+      teamMembers,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ isActive: true }),
@@ -83,6 +84,7 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
         { $group: { _id: '$month', files: { $sum: 1 } } },
       ]),
       User.find().select('name userCode role lastLogin isActive').sort({ lastLogin: -1 }).limit(6).lean(),
+      User.find({ isActive: true }).select('name userCode email role department jobTitle lastLogin isActive').sort({ role: 1, name: 1 }).lean(),
     ]);
 
     const projectByMonth = new Map(projectMonthlyAgg.map((r) => [r._id, r]));
@@ -118,6 +120,7 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
         { name: 'Pending', value: pendingProjects, color: '#F59E0B' },
       ],
       userOverview,
+      teamMembers,
       recentLogins,
       recentFiles,
       recentClients,
@@ -128,59 +131,94 @@ router.get('/admin', requireAdmin, async (req, res, next) => {
   }
 });
 
+async function buildMemberDashboard(targetUser, includeNotifications = false) {
+  const memberships = await ProjectMember.find({ user: targetUser._id }).select('project').lean();
+  const memberProjectIds = memberships.map((m) => m.project);
+
+  const projectFilter = {
+    $or: [{ owner: targetUser._id }, { _id: { $in: memberProjectIds } }],
+  };
+
+  const myProjects = await Project.find(projectFilter).sort({ updatedAt: -1 }).lean();
+  const myProjectIds = myProjects.map((p) => p._id);
+
+  const [pendingTasks, completedTasks, recentActivities, recentDocuments, yearUploadedFiles, notifications, teamMembers] = await Promise.all([
+    Task.find({ assignedTo: targetUser._id, status: { $ne: 'Completed' } }).sort({ dueDate: 1 }).limit(12).lean(),
+    Task.find({ assignedTo: targetUser._id, status: 'Completed' }).sort({ updatedAt: -1 }).limit(12).lean(),
+    AuditLog.find({ user: targetUser._id }).sort({ createdAt: -1 }).limit(10).lean(),
+    File.find({ uploadedBy: targetUser._id })
+      .populate('uploadedBy', 'name userCode')
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean(),
+    File.find({ uploadedBy: targetUser._id, year: new Date().getFullYear() })
+      .select('month')
+      .lean(),
+    includeNotifications
+      ? Notification.find({ recipient: targetUser._id }).sort({ createdAt: -1 }).limit(6).lean()
+      : Promise.resolve([]),
+    User.find({ isActive: true })
+      .select('name userCode email role department jobTitle lastLogin')
+      .sort({ role: 1, name: 1 })
+      .lean(),
+  ]);
+
+  const year = new Date().getFullYear();
+  const monthlySummary = MONTH_NAMES.map((mName, idx) => {
+    const m = idx + 1;
+    return {
+      month: mName.slice(0, 3),
+      projects: myProjects.filter((p) => p.year === year && p.month === m).length,
+      documents: yearUploadedFiles.filter((d) => d.month === m).length,
+    };
+  });
+
+  return {
+    member: {
+      _id: targetUser._id,
+      userCode: targetUser.userCode,
+      name: targetUser.name,
+      email: targetUser.email,
+      role: targetUser.role,
+      department: targetUser.department,
+      jobTitle: targetUser.jobTitle,
+    },
+    stats: {
+      myTotalProjects: myProjects.length,
+      activeProjects: myProjects.filter((p) => ['In Progress', 'Under Review'].includes(p.status)).length,
+      completedProjects: myProjects.filter((p) => p.status === 'Completed').length,
+      pendingTasks: pendingTasks.length,
+      completedTasks: completedTasks.length,
+    },
+    myProjects: myProjects.slice(0, 8),
+    projectDeadlines: myProjects.filter((p) => p.deadline && p.status !== 'Completed').slice(0, 5),
+    pendingTasks,
+    completedTasks,
+    recentActivities,
+    recentDocuments,
+    monthlySummary,
+    notifications,
+    teamMembers,
+  };
+}
+
 router.get('/user', async (req, res, next) => {
   try {
-    const memberships = await ProjectMember.find({ user: req.user._id }).select('project');
-    const memberProjectIds = memberships.map((m) => m.project);
+    const payload = await buildMemberDashboard(req.user, true);
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
 
-    const projectFilter = {
-      $or: [{ owner: req.user._id }, { _id: { $in: memberProjectIds } }],
-    };
-
-    const myProjects = await Project.find(projectFilter).sort({ updatedAt: -1 });
-    const myProjectIds = myProjects.map((p) => p._id);
-
-    const [pendingTasks, recentActivities, recentDocuments, notifications] = await Promise.all([
-      Task.find({ assignedTo: req.user._id, status: { $ne: 'Completed' } }).sort({ dueDate: 1 }).limit(8),
-      AuditLog.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(8),
-      File.find({
-        $or: [
-          { uploadedBy: req.user._id },
-          { project: { $in: myProjectIds } },
-          { assignedUsers: req.user._id },
-          { isPublicToUsers: true },
-        ],
-      })
-        .populate('uploadedBy', 'name')
-        .sort({ createdAt: -1 })
-        .limit(6),
-      Notification.find({ recipient: req.user._id }).sort({ createdAt: -1 }).limit(6),
-    ]);
-
-    const year = new Date().getFullYear();
-    const monthlySummary = MONTH_NAMES.map((mName, idx) => {
-      const m = idx + 1;
-      return {
-        month: mName.slice(0, 3),
-        projects: myProjects.filter((p) => p.year === year && p.month === m).length,
-        documents: recentDocuments.filter((d) => d.year === year && d.month === m).length,
-      };
-    });
-
-    res.json({
-      stats: {
-        myTotalProjects: myProjects.length,
-        activeProjects: myProjects.filter((p) => ['In Progress', 'Under Review'].includes(p.status)).length,
-        completedProjects: myProjects.filter((p) => p.status === 'Completed').length,
-        pendingTasks: pendingTasks.length,
-      },
-      projectDeadlines: myProjects.filter((p) => p.deadline && p.status !== 'Completed').slice(0, 5),
-      pendingTasks,
-      recentActivities,
-      recentDocuments,
-      monthlySummary,
-      notifications,
-    });
+router.get('/member/:userId', async (req, res, next) => {
+  try {
+    const targetUser = await User.findById(req.params.userId).lean();
+    if (!targetUser || !targetUser.isActive) {
+      return res.status(404).json({ message: 'Team member not found.' });
+    }
+    const payload = await buildMemberDashboard(targetUser, false);
+    res.json(payload);
   } catch (err) {
     next(err);
   }

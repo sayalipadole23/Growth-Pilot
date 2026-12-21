@@ -43,6 +43,18 @@ function sanitizeUser(user) {
   };
 }
 
+router.get('/team-members', async (_req, res, next) => {
+  try {
+    const members = await User.find({ isActive: true })
+      .select('name email jobTitle department userCode')
+      .sort({ name: 1 })
+      .lean();
+    res.json({ members });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post(
   '/register',
   [
@@ -54,7 +66,7 @@ router.post(
   validateRequest,
   async (req, res, next) => {
     try {
-      const { name, email, password, department, role = 'USER' } = req.body;
+      const { name, email, password, department, jobTitle, role = 'USER' } = req.body;
       const existing = await User.findOne({ email });
       if (existing) {
         await recordAudit({
@@ -78,8 +90,8 @@ router.post(
         password,
         role: normalizedRole,
         roleRef: roleDoc?._id,
-        department: department || 'Engineering',
-        jobTitle: normalizedRole === 'ADMIN' ? 'Workspace Administrator' : 'Workspace Member',
+        department: department || 'Digital Marketing',
+        jobTitle: jobTitle?.trim() || (normalizedRole === 'ADMIN' ? 'Workspace Administrator' : 'Team Member'),
       });
 
       await recordAudit({
@@ -283,6 +295,57 @@ router.post(
     }
   }
 );
+
+router.post('/impersonate/:userId', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const target = await User.findById(req.params.userId);
+    if (!target || !target.isActive) {
+      return res.status(404).json({ message: 'Active team member not found.' });
+    }
+
+    const settings = (await SystemSetting.findOne({ key: 'global' })) || {
+      security: { sessionTimeoutHours: 24 },
+    };
+    const ttlMs = (settings.security?.sessionTimeoutHours || 24) * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + ttlMs);
+    const sessionId = uuidv4();
+
+    await UserSession.create({
+      sessionId,
+      user: target._id,
+      ipAddress: extractClientIp(req),
+      userAgent: String(req.headers['user-agent'] || 'Unknown'),
+      deviceLabel: `${parseDeviceInfo(req)} (Admin Switch)`,
+      rememberMe: false,
+      expiresAt,
+    });
+
+    const token = jwt.sign(
+      { id: target._id, role: target.role, sessionId },
+      getJwtSecret(),
+      { expiresIn: Math.floor(ttlMs / 1000) }
+    );
+
+    setAuthCookie(res, token, ttlMs);
+
+    await recordAudit({
+      req,
+      user: req.user,
+      category: 'ADMIN_ACTIVITY',
+      activityType: 'ADMIN_SWITCHED_TO_MEMBER',
+      description: `Admin ${req.user.name} switched into ${target.name} (${target.jobTitle || target.role})`,
+      status: 'SUCCESS',
+    });
+
+    res.json({
+      token,
+      sessionId,
+      user: sanitizeUser(target),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.post('/logout', requireAuth, async (req, res, next) => {
   try {

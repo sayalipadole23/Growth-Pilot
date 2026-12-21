@@ -7,7 +7,8 @@ export default function FilePreviewModal({ file, onClose }) {
   const mime = String(file.mimeType || '').toLowerCase();
   const ext = String(file.extension || '').toLowerCase();
   const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext);
-  const isVideo = mime.startsWith('video/') || ['mp4', 'mov', 'webm'].includes(ext);
+  const isVideo = mime.startsWith('video/') || ['mp4', 'mov', 'webm', 'avi'].includes(ext);
+  const isAudio = mime.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'].includes(ext);
   const isPdf = mime.includes('pdf') || ext === 'pdf';
   const downloadUrl = `/api/repository/files/${file._id}/download`;
 
@@ -36,10 +37,15 @@ export default function FilePreviewModal({ file, onClose }) {
             {isVideo && (
               <video src={file.url} controls className="w-100 rounded-3" style={{ maxHeight: 540 }} />
             )}
+            {isAudio && (
+              <div className="py-5">
+                <audio src={file.url} controls className="w-100" style={{ maxWidth: 480 }} />
+              </div>
+            )}
             {isPdf && (
               <iframe title={file.originalName} src={file.url} className="w-100 rounded-3 border" style={{ height: 540 }} />
             )}
-            {!isImage && !isVideo && !isPdf && (
+            {!isImage && !isVideo && !isAudio && !isPdf && (
               <div className="py-5">
                 <p className="fw-semibold mb-2">Direct browser preview is not supported for .{ext || 'file'} files.</p>
                 <p className="small text-muted mb-3">Use the Download button to open this file locally.</p>

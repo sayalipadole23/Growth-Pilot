@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
   Briefcase,
   CloudUpload,
   FolderOpen,
   KeyRound,
+  LogIn,
   RefreshCw,
   RotateCcw,
   Settings,
@@ -36,7 +37,9 @@ const MONTHS = [
 ];
 
 export default function AdminDashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const navigate = useNavigate();
+  const [switchingUserId, setSwitchingUserId] = useState(null);
   const [year, setYear] = useState(new Date().getFullYear());
   const [month, setMonth] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -77,6 +80,23 @@ export default function AdminDashboardPage() {
     setMonth('');
     setStartDate('');
     setEndDate('');
+  };
+
+  const handleDirectLogin = async (member) => {
+    setSwitchingUserId(member._id);
+    try {
+      const res = await api.post(`/auth/impersonate/${member._id}`);
+      if (res.data?.token) {
+        localStorage.setItem('gp_token', res.data.token);
+      }
+      await refreshUser();
+      toast.success(`Signed in as ${member.name}`);
+      navigate('/dashboard');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to switch to member');
+    } finally {
+      setSwitchingUserId(null);
+    }
   };
 
   const stats = data?.stats || {};
@@ -187,7 +207,10 @@ export default function AdminDashboardPage() {
           return (
             <div key={k.label} className="col-12 col-sm-6 col-xl-3">
               <Link to={k.to} className="text-decoration-none text-reset">
-                <div className="gp-card gp-card-hover p-3 h-100 d-flex flex-column justify-content-between gap-2">
+                <div
+                  className="gp-card gp-card-hover p-3 h-100 d-flex flex-column justify-content-between gap-2"
+                  style={{ borderTop: `3px solid ${k.color}` }}
+                >
                   <div className="d-flex align-items-start justify-content-between">
                     <div>
                       <div className="text-muted small fw-medium">{k.label}</div>
@@ -210,6 +233,63 @@ export default function AdminDashboardPage() {
             </div>
           );
         })}
+      </div>
+
+      {/* Team Members by Role — Click Name to View or Direct Login */}
+      <div className="gp-card p-3 p-md-4">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h6 className="fw-bold mb-0"><Users size={16} className="me-2 text-primary" />Team Members by Role</h6>
+            <div className="text-muted" style={{ fontSize: '0.76rem' }}>
+              Click any team member&apos;s name to view their projects &amp; tasks, or use Direct Login to enter their workspace.
+            </div>
+          </div>
+          <Link to="/settings" className="btn btn-sm btn-outline-primary">Manage Team Roles</Link>
+        </div>
+        <div className="row g-2">
+          {(data?.teamMembers || []).map((tm) => {
+            const initials = (tm.name || 'TM').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <div key={tm._id} className="col-12 col-md-6 col-xl-4">
+                <div className="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2 gp-card-hover">
+                  <Link to={`/team/${tm._id}`} className="text-decoration-none text-reset min-w-0 flex-grow-1 d-flex align-items-center gap-2">
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                      style={{ width: 36, height: 36, fontSize: '0.76rem', background: 'linear-gradient(135deg, #2563eb, #7c3aed)' }}
+                    >
+                      {initials}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="small fw-bold text-truncate text-primary">{tm.name}</div>
+                      <div className="text-muted text-truncate" style={{ fontSize: '0.73rem' }}>
+                        {tm.jobTitle || tm.role} · {tm.department || 'Digital Marketing'}
+                      </div>
+                    </div>
+                  </Link>
+                  <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                    {String(tm._id) !== String(user?.id) && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1"
+                        onClick={() => handleDirectLogin(tm)}
+                        disabled={switchingUserId === tm._id}
+                        title={`Direct login as ${tm.name}`}
+                      >
+                        <LogIn size={12} />
+                        <span style={{ fontSize: '0.72rem' }}>
+                          {switchingUserId === tm._id ? '...' : 'Login'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {!loading && !data?.teamMembers?.length && (
+            <div className="col-12 small text-muted">No active team members found.</div>
+          )}
+        </div>
       </div>
 
       {/* Charts Row */}

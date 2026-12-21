@@ -7,6 +7,18 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 
+const TEAM_ROLES = [
+  'SEO Specialist',
+  'Content Strategist',
+  'Social Media Manager',
+  'Paid Ads Specialist',
+  'Email & CRM Lead',
+  'Analytics & Growth Lead',
+  'Brand & Creative Designer',
+  'Workspace Administrator',
+  'Project Specialist',
+];
+
 const ADMIN_TABS = [
   'General Settings',
   'User Management',
@@ -51,7 +63,14 @@ export default function SettingsPage() {
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
-  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
+  const [newUser, setNewUser] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'ADMIN',
+    department: 'Digital Marketing',
+    jobTitle: 'SEO Specialist',
+  });
   const [creatingUser, setCreatingUser] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState(null);
 
@@ -126,7 +145,14 @@ export default function SettingsPage() {
     try {
       await api.post('/users', newUser);
       toast.success('User created');
-      setNewUser({ name: '', email: '', password: '', role: 'USER', department: 'Engineering' });
+      setNewUser({
+        name: '',
+        email: '',
+        password: '',
+        role: 'ADMIN',
+        department: 'Digital Marketing',
+        jobTitle: 'SEO Specialist',
+      });
       await loadUsers();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not create user');
@@ -285,16 +311,15 @@ export default function SettingsPage() {
               <form className="row g-2 p-3 rounded border" onSubmit={createUser}>
                 <div className="col-md-3"><input className="form-control form-control-sm" placeholder="Full Name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required /></div>
                 <div className="col-md-3"><input type="email" className="form-control form-control-sm" placeholder="Email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required /></div>
-                <div className="col-md-2"><input type="password" className="form-control form-control-sm" placeholder="Password" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
+                <div className="col-md-2"><input type="password" className="form-control form-control-sm" placeholder="Password (8+)" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
                 <div className="col-md-2">
-                  <select className="form-select form-select-sm" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
-                    <option value="USER">USER</option>
-                    <option value="ADMIN">ADMIN</option>
+                  <select className="form-select form-select-sm" value={newUser.jobTitle} onChange={(e) => setNewUser({ ...newUser, jobTitle: e.target.value })}>
+                    {TEAM_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </div>
                 <div className="col-md-2">
                   <button type="submit" className="btn btn-sm btn-gp-primary w-100" disabled={creatingUser}>
-                    <Plus size={14} /> {creatingUser ? 'Adding...' : 'Add User'}
+                    <Plus size={14} /> {creatingUser ? 'Adding...' : 'Add Member'}
                   </button>
                 </div>
               </form>
@@ -318,7 +343,7 @@ export default function SettingsPage() {
 
               <div className="table-responsive">
                 <table className="table table-sm align-middle mb-0">
-                  <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th className="text-end">Actions</th></tr></thead>
+                  <thead><tr><th>User ID</th><th>Name</th><th>Team Role</th><th>Email</th><th>Access</th><th>Status</th><th className="text-end">Actions</th></tr></thead>
                   <tbody>
                     {filteredUsers.map((u) => {
                       const isLocked = u.lockUntil && new Date(u.lockUntil) > new Date();
@@ -326,6 +351,7 @@ export default function SettingsPage() {
                         <tr key={u._id}>
                           <td className="font-mono small">{u.userCode}</td>
                           <td className="small fw-semibold">{u.name}</td>
+                          <td className="small text-muted">{u.jobTitle || 'Team Member'}</td>
                           <td className="small">{u.email}</td>
                           <td><span className="badge bg-primary-subtle text-primary">{u.role}</span></td>
                           <td>
@@ -363,7 +389,7 @@ export default function SettingsPage() {
                       );
                     })}
                     {!filteredUsers.length && (
-                      <tr><td colSpan={6} className="text-center small text-muted py-3">No users match your filter.</td></tr>
+                      <tr><td colSpan={7} className="text-center small text-muted py-3">No users match your filter.</td></tr>
                     )}
                   </tbody>
                 </table>

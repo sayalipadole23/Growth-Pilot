@@ -27,10 +27,10 @@ async function canAccessProject(user, projectId) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const { status = '', search = '' } = req.query;
+    const { status = '', search = '', scope = 'mine' } = req.query;
     let filter = {};
-    if (req.user.role !== 'ADMIN') {
-      const memberships = await ProjectMember.find({ user: req.user._id }).select('project');
+    if (req.user.role !== 'ADMIN' || scope !== 'all') {
+      const memberships = await ProjectMember.find({ user: req.user._id }).select('project').lean();
       const ids = memberships.map((m) => m.project);
       filter = { $or: [{ owner: req.user._id }, { _id: { $in: ids } }] };
     }

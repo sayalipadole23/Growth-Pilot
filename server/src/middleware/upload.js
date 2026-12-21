@@ -7,9 +7,10 @@ const tmpDir = path.resolve(process.cwd(), 'tmp_uploads');
 fs.mkdirSync(tmpDir, { recursive: true });
 
 export const ALLOWED_EXTENSIONS = new Set([
-  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.md',
+  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.csv', '.txt', '.md',
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg',
   '.mp4', '.mov', '.webm', '.avi',
+  '.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac',
   '.zip', '.json', '.js', '.jsx', '.ts', '.tsx', '.html', '.css',
 ]);
 

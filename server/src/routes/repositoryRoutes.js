@@ -52,9 +52,13 @@ router.get('/browse', async (req, res, next) => {
       fileType = '',
       sortBy = 'createdAt',
       sortOrder = 'desc',
+      scope = 'mine',
     } = req.query;
 
-    const projectIds = await getAccessibleProjectIds(req.user);
+    // Scope repository items to the signed-in member's own/assigned work unless explicitly viewing all
+    const targetUserId = req.user._id;
+    const memberships = await ProjectMember.find({ user: targetUserId }).select('project').lean();
+    const projectIds = memberships.map((m) => m.project);
 
     const folderFilter = { section };
     if (folderId) {
@@ -63,11 +67,12 @@ router.get('/browse', async (req, res, next) => {
       folderFilter.parent = null;
     }
 
-    if (req.user.role !== 'ADMIN') {
+    if (req.user.role !== 'ADMIN' || scope !== 'all') {
       folderFilter.$or = [
-        { owner: req.user._id },
+        { owner: targetUserId },
         { isPublicToUsers: true },
-        { assignedUsers: req.user._id },
+        { isSystem: true },
+        { assignedUsers: targetUserId },
         ...(projectIds?.length ? [{ project: { $in: projectIds } }] : []),
       ];
     }
@@ -86,11 +91,11 @@ router.get('/browse', async (req, res, next) => {
     }
     if (fileType) fileFilter.extension = fileType.toLowerCase().replace('.', '');
 
-    if (req.user.role !== 'ADMIN') {
+    if (req.user.role !== 'ADMIN' || scope !== 'all') {
       fileFilter.$or = [
-        { uploadedBy: req.user._id },
+        { uploadedBy: targetUserId },
         { isPublicToUsers: true },
-        { assignedUsers: req.user._id },
+        { assignedUsers: targetUserId },
         ...(projectIds?.length ? [{ project: { $in: projectIds } }] : []),
       ];
     }

@@ -21,8 +21,8 @@ router.get('/', async (req, res, next) => {
     let folderFilter = { name: regex };
     let clientFilter = { $or: [{ companyName: regex }, { clientName: regex }, { projectName: regex }] };
 
-    if (req.user.role !== 'ADMIN') {
-      const memberships = await ProjectMember.find({ user: req.user._id }).select('project');
+    if (req.user.role !== 'ADMIN' || req.query.scope !== 'all') {
+      const memberships = await ProjectMember.find({ user: req.user._id }).select('project').lean();
       const pids = memberships.map((m) => m.project);
       projectFilter = { $and: [projectFilter, { $or: [{ owner: req.user._id }, { _id: { $in: pids } }] }] };
       fileFilter = {
