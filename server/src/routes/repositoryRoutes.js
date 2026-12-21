@@ -80,7 +80,10 @@ router.get('/browse', async (req, res, next) => {
     } else if (!search) {
       fileFilter.folder = null;
     }
-    if (search) fileFilter.originalName = new RegExp(search, 'i');
+    if (search) {
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      fileFilter.originalName = new RegExp(escaped, 'i');
+    }
     if (fileType) fileFilter.extension = fileType.toLowerCase().replace('.', '');
 
     if (req.user.role !== 'ADMIN') {

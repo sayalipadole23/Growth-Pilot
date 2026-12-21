@@ -14,7 +14,8 @@ router.get('/', async (req, res, next) => {
     const q = String(req.query.q || '').trim();
     if (!q) return res.json({ projects: [], files: [], folders: [], clients: [] });
 
-    const regex = new RegExp(q, 'i');
+    const escaped = String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
     let projectFilter = { name: regex };
     let fileFilter = { originalName: regex };
     let folderFilter = { name: regex };

@@ -35,7 +35,10 @@ router.get('/', async (req, res, next) => {
       filter = { $or: [{ owner: req.user._id }, { _id: { $in: ids } }] };
     }
     if (status) filter.status = status;
-    if (search) filter.name = new RegExp(search, 'i');
+    if (search) {
+      const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.name = new RegExp(escaped, 'i');
+    }
 
     const projects = await Project.find(filter)
       .populate('owner', 'name email userCode')
