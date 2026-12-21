@@ -76,6 +76,7 @@ export default function App() {
                 }
               />
               <Route path="dashboard" element={<UserDashboardPage />} />
+              <Route path="team/:memberId" element={<UserDashboardPage />} />
               <Route path="repository" element={<RepositoryPage />} />
               <Route path="clients" element={<ClientsPage />} />
               <Route path="monthly" element={<MonthlyWorkspacePage />} />

@@ -16,6 +16,7 @@ import {
   Settings,
   Shield,
   Sun,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
@@ -23,6 +24,7 @@ import FloatingAiAssistant from '../components/FloatingAiAssistant';
 import api from '../services/api';
 
 const ADMIN_NAV = [
+  { to: '/dashboard', label: 'My Workspace', icon: User, group: 'Overview' },
   { to: '/admin/dashboard', label: 'Admin Dashboard', icon: LayoutDashboard, group: 'Overview' },
   { to: '/repository', label: 'Project Repository', icon: FolderOpen, group: 'Files & Uploads' },
   { to: '/admin/uploads', label: 'Admin Uploads', icon: CloudUpload, group: 'Files & Uploads' },
