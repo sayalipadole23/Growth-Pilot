@@ -1,5 +1,4 @@
-import mongoose from 'mongoose';
-import { connectDB } from '../server/src/config/db.js';
+import { connectDB, isDBConnected } from '../server/src/config/db.js';
 import { createApp } from '../server/src/app.js';
 import { seedDatabase } from '../server/src/seed/seedData.js';
 
@@ -7,7 +6,7 @@ const app = createApp();
 let initPromise = null;
 
 async function ensureReady() {
-  if (mongoose.connection.readyState === 1) return;
+  if (isDBConnected()) return;
   if (!initPromise) {
     initPromise = (async () => {
       if (!process.env.MONGODB_URI) {
