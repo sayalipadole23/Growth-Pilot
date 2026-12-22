@@ -8,11 +8,13 @@ export function getJwtSecret() {
 }
 
 export function extractToken(req) {
-  if (req.cookies?.gp_token) return req.cookies.gp_token;
+  // Prefer explicit per-tab Bearer token before shared browser cookies so Admin and User tabs do not overwrite each other
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
   }
+  if (req.cookies?.gp_token) return req.cookies.gp_token;
   return null;
 }
 

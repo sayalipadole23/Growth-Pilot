@@ -16,7 +16,7 @@ import ApiConfiguration from '../models/ApiConfiguration.js';
 import { ensureWorkspaceDefaults } from '../services/workspaceBootstrap.js';
 import { encryptSecret, maskApiKey } from '../utils/crypto.js';
 
-export async function seedDatabase() {
+async function runSeed() {
   const existingAdmin = await User.findOne({ email: 'admin@growthpilot.io' });
   if (existingAdmin) {
     if (existingAdmin.role !== 'ADMIN') {
@@ -315,6 +315,23 @@ export async function seedDatabase() {
   }
 
   console.log('Seeded GROWTHPILOT demo data (admin@growthpilot.io / Admin@123, rahul@growthpilot.io / User@123)');
+}
+
+export async function seedDatabase() {
+  try {
+    await runSeed();
+  } catch (err) {
+    // Ignore E11000 duplicate key race when concurrent Vercel cold starts seed simultaneously
+    if (err?.code === 11000) {
+      await new Promise((r) => setTimeout(r, 250));
+      const admin = await User.findOne({ email: 'admin@growthpilot.io' }).select('_id').lean();
+      if (admin) {
+        await ensureWorkspaceDefaults(admin._id);
+        return;
+      }
+    }
+    throw err;
+  }
 }
 
 const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

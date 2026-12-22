@@ -35,7 +35,7 @@ const MONTHS = [
 ];
 
 export default function AdminDashboardPage() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [year, setYear] = useState(new Date().getFullYear());
   const [month, setMonth] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -45,6 +45,7 @@ export default function AdminDashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadDashboard = useCallback(async (isManual = false) => {
+    if (!isAdmin) return;
     if (isManual) setRefreshing(true);
     try {
       const params = { year };
@@ -59,7 +60,7 @@ export default function AdminDashboardPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [year, month, startDate, endDate]);
+  }, [isAdmin, year, month, startDate, endDate]);
 
   useEffect(() => {
     loadDashboard();

@@ -17,6 +17,11 @@ export function AuthProvider({ children }) {
   const fetchMe = async () => {
     try {
       const { data } = await api.get('/auth/me');
+      // Pin inherited localStorage token to this tab so other tabs logging in do not switch this tab's role
+      if (!sessionStorage.getItem('gp_token')) {
+        const stored = localStorage.getItem('gp_token');
+        if (stored) sessionStorage.setItem('gp_token', stored);
+      }
       setUser(data.user);
       setSessionId(data.sessionId);
       if (data.user?.themePreference) {
@@ -24,6 +29,7 @@ export function AuthProvider({ children }) {
       }
     } catch {
       setUser(null);
+      sessionStorage.removeItem('gp_token');
       localStorage.removeItem('gp_token');
     } finally {
       setLoading(false);
@@ -35,13 +41,27 @@ export function AuthProvider({ children }) {
     const onUnauthorized = () => {
       setUser(null);
     };
+    const onForbiddenAdmin = () => {
+      fetchMe();
+    };
     window.addEventListener('gp:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('gp:unauthorized', onUnauthorized);
+    window.addEventListener('gp:forbidden-admin', onForbiddenAdmin);
+    return () => {
+      window.removeEventListener('gp:unauthorized', onUnauthorized);
+      window.removeEventListener('gp:forbidden-admin', onForbiddenAdmin);
+    };
   }, []);
 
   const login = async ({ email, password, rememberMe, expectedRole }) => {
     const { data } = await api.post('/auth/login', { email, password, rememberMe, expectedRole });
-    if (data.token) localStorage.setItem('gp_token', data.token);
+    if (data.token) {
+      sessionStorage.setItem('gp_token', data.token);
+      if (rememberMe) {
+        localStorage.setItem('gp_token', data.token);
+      } else {
+        localStorage.removeItem('gp_token');
+      }
+    }
     setUser(data.user);
     setSessionId(data.sessionId);
     if (data.user?.themePreference) setTheme(data.user.themePreference);
@@ -59,6 +79,7 @@ export function AuthProvider({ children }) {
     } catch {
       // ignore
     }
+    sessionStorage.removeItem('gp_token');
     localStorage.removeItem('gp_token');
     setUser(null);
     setSessionId(null);

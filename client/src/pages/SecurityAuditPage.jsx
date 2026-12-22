@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Lock, RefreshCw, RotateCcw, Shield, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 
 const INITIAL_FILTERS = {
@@ -20,6 +21,7 @@ const INITIAL_FILTERS = {
 };
 
 export default function SecurityAuditPage() {
+  const { isAdmin } = useAuth();
   const [summary, setSummary] = useState({});
   const [perAdminStats, setPerAdminStats] = useState([]);
   const [logs, setLogs] = useState([]);
@@ -40,6 +42,7 @@ export default function SecurityAuditPage() {
   }, [filters]);
 
   const loadSummary = useCallback(async () => {
+    if (!isAdmin) return;
     try {
       const sumRes = await api.get('/audit/summary');
       setSummary(sumRes.data.summary || {});
@@ -47,9 +50,10 @@ export default function SecurityAuditPage() {
     } catch {
       // handled in loadLogs toast
     }
-  }, []);
+  }, [isAdmin]);
 
   const loadLogs = useCallback(async () => {
+    if (!isAdmin) return;
     setLoadingLogs(true);
     try {
       const params = { ...debouncedFilters };
@@ -63,7 +67,7 @@ export default function SecurityAuditPage() {
     } finally {
       setLoadingLogs(false);
     }
-  }, [debouncedFilters]);
+  }, [isAdmin, debouncedFilters]);
 
   useEffect(() => {
     loadSummary();
