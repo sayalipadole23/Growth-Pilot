@@ -1,9 +1,12 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { v2 as cloudinary } from 'cloudinary';
 import { v4 as uuidv4 } from 'uuid';
 
-const uploadsDir = path.resolve(process.cwd(), 'uploads');
+const uploadsDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'growthpilot-uploads')
+  : path.resolve(process.cwd(), 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 export function isCloudinaryConfigured() {

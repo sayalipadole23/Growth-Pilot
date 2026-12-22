@@ -1,9 +1,12 @@
 import multer from 'multer';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 
-const tmpDir = path.resolve(process.cwd(), 'tmp_uploads');
+const tmpDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'growthpilot-tmp-uploads')
+  : path.resolve(process.cwd(), 'tmp_uploads');
 fs.mkdirSync(tmpDir, { recursive: true });
 
 export const ALLOWED_EXTENSIONS = new Set([

@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -38,13 +39,24 @@ export function createApp() {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.push(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
   const isDevOrTest = process.env.NODE_ENV !== 'production';
   const lanOriginRegex = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/;
 
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin) || (isDevOrTest && lanOriginRegex.test(origin))) {
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          (process.env.VERCEL && origin.endsWith('.vercel.app')) ||
+          (isDevOrTest && lanOriginRegex.test(origin))
+        ) {
           return callback(null, true);
         }
         return callback(new Error('Not allowed by CORS'));
@@ -92,7 +104,9 @@ export function createApp() {
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/forgot-password', authLimiter);
 
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  const uploadsDir = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'growthpilot-uploads')
+    : path.resolve(process.cwd(), 'uploads');
   app.use('/uploads', express.static(uploadsDir));
 
   app.get('/api/health', (_req, res) => {
