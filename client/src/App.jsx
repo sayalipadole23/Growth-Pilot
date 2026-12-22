@@ -12,7 +12,6 @@ import ClientsPage from './pages/ClientsPage';
 import MonthlyWorkspacePage from './pages/MonthlyWorkspacePage';
 import AdminUploadsPage from './pages/AdminUploadsPage';
 import SecurityAuditPage from './pages/SecurityAuditPage';
-import ApiKeyManagerPage from './pages/ApiKeyManagerPage';
 import AISupportPage from './pages/AISupportPage';
 import NotificationsPage from './pages/NotificationsPage';
 import SettingsPage from './pages/SettingsPage';
@@ -93,14 +92,6 @@ export default function App() {
                 element={
                   <ProtectedRoute adminOnly>
                     <SecurityAuditPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="admin/api-keys"
-                element={
-                  <ProtectedRoute adminOnly>
-                    <ApiKeyManagerPage />
                   </ProtectedRoute>
                 }
               />

@@ -8,7 +8,7 @@ const SUGGESTED_QUESTIONS = [
   'I cannot access my assigned project.',
   'Why am I getting a 401 error?',
   'How does Client Onboarding organize folders?',
-  'How does API Key Failover work?',
+  'How does Monthly Workspace organize records?',
 ];
 
 export default function AISupportPage() {
@@ -152,7 +152,7 @@ export default function AISupportPage() {
             </div>
             <div className="d-flex gap-2">
               <select className="form-select form-select-sm w-auto" value={moduleContext} onChange={(e) => setModuleContext(e.target.value)}>
-                {['Dashboard', 'Project Repository', 'Client Onboarding', 'Monthly Workspace', 'Admin Uploads', 'Security & Audit Center', 'API Key Manager', 'Settings'].map((m) => (
+                {['Dashboard', 'Project Repository', 'Client Onboarding', 'Monthly Workspace', 'Admin Uploads', 'Security & Audit Center', 'Settings'].map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>

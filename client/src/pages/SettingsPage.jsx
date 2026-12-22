@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { KeyRound, Moon, Plus, Save, Search, Sun, Trash2, Unlock, UserCheck, UserX } from 'lucide-react';
+import { Moon, Plus, Save, Search, Sun, Trash2, Unlock, UserCheck, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -11,7 +10,6 @@ const ADMIN_TABS = [
   'General Settings',
   'User Management',
   'Security Settings',
-  'API Key Manager',
   'File Storage Settings',
   'Notification Settings',
   'Audit Log Configuration',
@@ -208,7 +206,7 @@ export default function SettingsPage() {
       <div className="col-md-4 col-lg-3">
         <div className="gp-card p-3">
           <div className="small fw-bold text-uppercase text-muted mb-2">
-            {isAdmin ? 'Admin Settings (9)' : 'User Settings (4)'}
+            {isAdmin ? 'Admin Settings (8)' : 'User Settings (4)'}
           </div>
           {tabs.map((t, idx) => (
             <button
@@ -368,15 +366,6 @@ export default function SettingsPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
-
-          {tabName === 'API Key Manager' && isAdmin && (
-            <div>
-              <p className="small text-muted">Manage encrypted Gemini / LLM provider keys, connection health, priority order, and automatic quota failover.</p>
-              <Link to="/admin/api-keys" className="btn btn-sm btn-gp-primary">
-                <KeyRound size={15} className="me-1" /> Open API Key Manager
-              </Link>
             </div>
           )}
 

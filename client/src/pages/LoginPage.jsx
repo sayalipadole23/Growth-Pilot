@@ -1,10 +1,32 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, Moon, Shield, Sun, User, UserPlus } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  Briefcase,
+  Calendar,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Lock,
+  Mail,
+  Moon,
+  Shield,
+  ShieldCheck,
+  Sun,
+  User,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/BrandLogo';
 import api from '../services/api';
+
+const HERO_FEATURES = [
+  { icon: FolderOpen, title: 'Project Drive', desc: 'Structured folders & instant previews' },
+  { icon: Briefcase, title: 'Client Specs', desc: 'Track onboarding & fulfillment' },
+  { icon: Calendar, title: 'Monthly Calendar', desc: 'Auto-filed 12-month timeline' },
+  { icon: Bot, title: 'Audit & AI Support', desc: 'Immutable logs & guided fixes' },
+];
 
 export default function LoginPage() {
   const { login, register, theme, toggleTheme } = useAuth();
@@ -81,124 +103,161 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4" style={{ background: 'var(--gp-bg)' }}>
-      <div className="gp-card overflow-hidden w-100" style={{ maxWidth: 1020 }}>
+    <div className="gp-auth-shell">
+      <div className="gp-auth-container">
         <div className="row g-0">
-          <div
-            className="col-lg-6 p-4 p-md-5 text-white d-flex flex-column justify-content-between"
-            style={{ background: 'linear-gradient(145deg, #0B1437 0%, #1E3A8A 55%, #7C3AED 100%)' }}
-          >
-            <div>
-              <BrandLogo size={46} lightText showTagline />
-              <h2 className="fw-bold mt-4 mb-3">Smart Project Management, Client Collaboration &amp; Secure Workspace</h2>
-              <p className="opacity-75 small">
-                Centralize project repositories, client onboarding, monthly activity organization,
-                security audit logs, and Gemini-powered technical support in one enterprise workspace.
-              </p>
+          {/* Left Hero Showcase */}
+          <div className="col-lg-6 p-4 p-md-5 text-white d-flex flex-column justify-content-between gp-auth-hero">
+            <div className="position-relative" style={{ zIndex: 1 }}>
+              <BrandLogo size={44} lightText showTagline />
+              <div className="mt-4 pt-2">
+                <span className="badge rounded-pill px-3 py-2 mb-3" style={{ background: 'rgba(255,255,255,0.12)', fontSize: '0.72rem', letterSpacing: '0.06em' }}>
+                  ENTERPRISE WORKSPACE PLATFORM
+                </span>
+                <h2 className="fw-bold mb-3 lh-sm" style={{ fontSize: '1.85rem' }}>
+                  One unified workspace for projects, clients &amp; security.
+                </h2>
+                <p className="opacity-75 small mb-4" style={{ maxWidth: 420 }}>
+                  Streamline deliverables, capture client requirements, track monthly milestones, and audit workspace activity in real time.
+                </p>
+              </div>
+
+              <div className="row g-2 mt-1">
+                {HERO_FEATURES.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.title} className="col-6">
+                      <div className="gp-auth-glass-tile h-100">
+                        <div className="d-inline-flex align-items-center justify-content-center rounded-3 mb-2" style={{ width: 32, height: 32, background: 'rgba(212, 180, 117, 0.18)' }}>
+                          <Icon size={16} style={{ color: '#D4B475' }} />
+                        </div>
+                        <div className="fw-semibold small">{item.title}</div>
+                        <div className="opacity-75" style={{ fontSize: '0.73rem' }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="d-flex flex-column gap-2 small mt-4">
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Role-Isolated Admin &amp; User Dashboards</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Google Drive-Style Project Repository</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Immutable Security &amp; Audit Center</div>
-              <div><CheckCircle2 size={15} className="me-2 text-info" />Encrypted API Key Manager with Auto-Failover</div>
+            <div className="position-relative mt-4 pt-3 border-top border-white border-opacity-10 d-flex align-items-center gap-2 small opacity-75" style={{ zIndex: 1 }}>
+              <ShieldCheck size={16} style={{ color: '#D4B475' }} className="flex-shrink-0" />
+              <span>Protected with JWT HTTP-only cookies &amp; Role-Based Access Control</span>
             </div>
           </div>
 
-          <div className="col-lg-6 p-4 p-md-5">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <div className="btn-group btn-group-sm">
+          {/* Right Authentication Card */}
+          <div className="col-lg-6 p-4 p-md-5 d-flex flex-column justify-content-center">
+            <div className="d-flex justify-content-between align-items-center mb-4">
+              <div className="gp-segmented">
                 <button
                   type="button"
-                  className={`btn ${mode === 'login' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  className={`gp-segmented-btn ${mode === 'login' ? 'active' : ''}`}
                   onClick={() => setMode('login')}
                 >
                   Sign In
                 </button>
                 <button
                   type="button"
-                  className={`btn ${mode === 'register' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  className={`gp-segmented-btn ${mode === 'register' ? 'active' : ''}`}
                   onClick={() => setMode('register')}
                 >
-                  <UserPlus size={14} className="me-1" /> Register
+                  Create Account
                 </button>
               </div>
-              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => toggleTheme()}>
-                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center"
+                style={{ width: 36, height: 36 }}
+                onClick={() => toggleTheme()}
+                title="Toggle Dark / Light Theme"
+              >
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               </button>
             </div>
 
-            <h4 className="fw-bold mb-1">
-              {mode === 'login' ? `Sign in as ${selectedRole === 'ADMIN' ? 'Admin' : 'User'}` : `Create ${selectedRole === 'ADMIN' ? 'Admin' : 'User'} Account`}
-            </h4>
-            <p className="text-muted small mb-3">
-              {selectedRole === 'ADMIN'
-                ? 'Full workspace control: projects, document uploads, client onboarding, audit logs, session management & API keys.'
-                : 'Member workspace: assigned projects, document previews & downloads, monthly tasks, and AI support.'}
-            </p>
-
-            {/* Role Selection Option for Login & Signup */}
             <div className="mb-3">
-              <label className="form-label small fw-semibold d-block">Select Account Role</label>
-              <div className="row g-2">
-                <div className="col-6">
-                  <button
-                    type="button"
-                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
-                      selectedRole === 'USER' ? 'btn-primary' : 'btn-outline-secondary'
-                    }`}
-                    onClick={() => setSelectedRole('USER')}
-                  >
-                    <User size={15} /> User
-                  </button>
-                </div>
-                <div className="col-6">
-                  <button
-                    type="button"
-                    className={`btn btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2 ${
-                      selectedRole === 'ADMIN' ? 'btn-primary' : 'btn-outline-secondary'
-                    }`}
-                    onClick={() => setSelectedRole('ADMIN')}
-                  >
-                    <Shield size={15} /> Admin
-                  </button>
-                </div>
+              <h3 className="fw-bold mb-1" style={{ letterSpacing: '-0.02em' }}>
+                {mode === 'login'
+                  ? `Sign in as ${selectedRole === 'ADMIN' ? 'Admin' : 'User'}`
+                  : `Register as ${selectedRole === 'ADMIN' ? 'Admin' : 'User'}`}
+              </h3>
+              <p className="text-muted small mb-0">
+                {selectedRole === 'ADMIN'
+                  ? 'Full control over projects, uploads, client fulfillment, audit logs & sessions.'
+                  : 'Access assigned projects, downloads, monthly tasks, client requirements & AI support.'}
+              </p>
+            </div>
+
+            {/* Tactile Role Selector Cards */}
+            <div className="row g-2 mb-3">
+              <div className="col-6">
+                <button
+                  type="button"
+                  className={`gp-role-card ${selectedRole === 'USER' ? 'active' : ''}`}
+                  onClick={() => setSelectedRole('USER')}
+                >
+                  <span className="gp-role-icon">
+                    <User size={17} />
+                  </span>
+                  <div className="lh-sm">
+                    <div className="small fw-bold">User</div>
+                    <div className="text-muted" style={{ fontSize: '0.7rem' }}>Member workspace</div>
+                  </div>
+                </button>
+              </div>
+              <div className="col-6">
+                <button
+                  type="button"
+                  className={`gp-role-card ${selectedRole === 'ADMIN' ? 'active' : ''}`}
+                  onClick={() => setSelectedRole('ADMIN')}
+                >
+                  <span className="gp-role-icon">
+                    <Shield size={17} />
+                  </span>
+                  <div className="lh-sm">
+                    <div className="small fw-bold">Admin</div>
+                    <div className="text-muted" style={{ fontSize: '0.7rem' }}>Full control</div>
+                  </div>
+                </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
               {mode === 'register' && (
-                <>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Full Name</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Rahul Sharma"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
+                <div className="row g-2">
+                  <div className="col-sm-6">
+                    <label className="form-label small fw-semibold mb-1">Full Name</label>
+                    <div className="gp-auth-input-wrap">
+                      <input
+                        type="text"
+                        placeholder="Rahul Sharma"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                      />
+                    </div>
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Department</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                    />
+                  <div className="col-sm-6">
+                    <label className="form-label small fw-semibold mb-1">Department</label>
+                    <div className="gp-auth-input-wrap">
+                      <input
+                        type="text"
+                        placeholder="Engineering"
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                      />
+                    </div>
                   </div>
-                </>
+                </div>
               )}
 
-              <div className="mb-3">
-                <label className="form-label small fw-semibold">Email Address</label>
-                <div className="input-group">
-                  <span className="input-group-text"><Mail size={15} /></span>
+              <div>
+                <label className="form-label small fw-semibold mb-1">Email Address</label>
+                <div className="gp-auth-input-wrap">
+                  <Mail size={16} className="text-muted flex-shrink-0" />
                   <input
                     type="email"
-                    className="form-control"
                     placeholder="name@growthpilot.io"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -207,54 +266,69 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div className="mb-3">
-                <label className="form-label small fw-semibold">Password</label>
-                <div className="input-group">
-                  <span className="input-group-text"><Lock size={15} /></span>
+              <div>
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <label className="form-label small fw-semibold mb-0">Password</label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 text-decoration-none"
+                      style={{ fontSize: '0.78rem' }}
+                      onClick={() => setShowForgot(true)}
+                    >
+                      Forgot Password?
+                    </button>
+                  )}
+                </div>
+                <div className="gp-auth-input-wrap">
+                  <Lock size={16} className="text-muted flex-shrink-0" />
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    className="form-control"
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
                   <button
                     type="button"
-                    className="btn btn-outline-secondary"
+                    className="btn btn-link btn-sm p-0 text-muted"
                     onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
 
               {mode === 'login' && (
-                <div className="d-flex justify-content-between align-items-center mb-4">
-                  <div className="form-check">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id="rememberMeCheck"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                    />
-                    <label className="form-check-label small" htmlFor="rememberMeCheck">
-                      Remember Me
-                    </label>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-link btn-sm p-0 text-decoration-none"
-                    onClick={() => setShowForgot(true)}
-                  >
-                    Forgot Password?
-                  </button>
+                <div className="form-check">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="rememberMeCheck"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                  />
+                  <label className="form-check-label small text-muted" htmlFor="rememberMeCheck">
+                    Keep me signed in on this device
+                  </label>
                 </div>
               )}
 
-              <button type="submit" className="btn btn-gp-primary w-100 py-2" disabled={submitting}>
-                {submitting ? 'Authenticating...' : mode === 'login' ? 'Login to GROWTHPILOT' : 'Create Account'}
+              <button
+                type="submit"
+                className="btn btn-gp-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2 mt-1"
+                style={{ borderRadius: 12, fontSize: '0.94rem' }}
+                disabled={submitting}
+              >
+                <span>
+                  {submitting
+                    ? 'Authenticating...'
+                    : mode === 'login'
+                      ? 'Login to GROWTHPILOT'
+                      : 'Create Account'}
+                </span>
+                {!submitting && <ArrowRight size={16} />}
               </button>
             </form>
           </div>

@@ -5,7 +5,6 @@ import {
   Briefcase,
   CloudUpload,
   FolderOpen,
-  KeyRound,
   RefreshCw,
   RotateCcw,
   Settings,
@@ -140,9 +139,6 @@ export default function AdminDashboardPage() {
           </Link>
           <Link to="/admin/security-audit" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
             <Shield size={14} /> Audit Logs
-          </Link>
-          <Link to="/admin/api-keys" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
-            <KeyRound size={14} /> API Keys
           </Link>
           <Link to="/settings" className="btn btn-sm btn-light text-dark fw-semibold d-inline-flex align-items-center gap-1">
             <Settings size={14} /> Settings

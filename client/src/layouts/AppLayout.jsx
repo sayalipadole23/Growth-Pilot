@@ -7,7 +7,6 @@ import {
   Calendar,
   CloudUpload,
   FolderOpen,
-  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,7 +28,6 @@ const ADMIN_NAV = [
   { to: '/clients', label: 'Client Onboarding', icon: Briefcase, group: 'Clients & Schedule' },
   { to: '/monthly', label: 'Monthly Workspace', icon: Calendar, group: 'Clients & Schedule' },
   { to: '/admin/security-audit', label: 'Security & Audit', icon: Shield, group: 'Security & AI' },
-  { to: '/admin/api-keys', label: 'API Key Manager', icon: KeyRound, group: 'Security & AI' },
   { to: '/ai-support', label: 'AI Support Assistant', icon: Bot, group: 'Security & AI' },
   { to: '/notifications', label: 'Notifications', icon: Bell, group: 'System' },
   { to: '/settings', label: 'Admin Settings', icon: Settings, group: 'System' },
@@ -149,7 +147,7 @@ export default function AppLayout() {
         </nav>
 
         <div className="p-3 border-top border-white border-opacity-10">
-          <button type="button" className="gp-nav-item text-danger-emphasis" onClick={handleLogout}>
+          <button type="button" className="gp-nav-item gp-signout-btn" onClick={handleLogout}>
             <LogOut size={18} />
             {!collapsed && <span>Sign Out</span>}
           </button>
@@ -276,7 +274,7 @@ export default function AppLayout() {
                   width: 34,
                   height: 34,
                   fontSize: '0.8rem',
-                  background: 'linear-gradient(135deg,#2563EB,#7C3AED)',
+                  background: 'linear-gradient(135deg,#2C4A3E,#7A3B3E)',
                 }}
               >
                 {initials}
