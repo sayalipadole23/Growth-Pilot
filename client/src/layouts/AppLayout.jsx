@@ -266,6 +266,7 @@ export default function AppLayout() {
             <button
               type="button"
               className="btn btn-sm border-0 d-flex align-items-center gap-2 ps-2 border-start text-start"
+              style={{ color: 'var(--gp-text-primary)' }}
               onClick={() => navigate('/settings')}
             >
               <div
