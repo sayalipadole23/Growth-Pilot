@@ -188,9 +188,9 @@ export default function MonthlyWorkspacePage() {
                     <XAxis dataKey="month" />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Bar dataKey="created" name="Created" fill="#1D4ED8" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="completed" name="Completed" fill="#0B1E3D" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="files" name="Files" fill="#64748B" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="created" name="Created" fill="#EA580C" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="completed" name="Completed" fill="#18181B" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="files" name="Files" fill="#FB923C" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

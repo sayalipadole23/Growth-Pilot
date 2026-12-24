@@ -1,95 +1,95 @@
-/* GROWTHPILOT Design System — Bootstrap 5 + Navy Blue, Blue, White, Silver & Fairy White */
+/* GROWTHPILOT Design System — Bootstrap 5 + Orange, White, Black & Gradient Theme */
 :root {
-  --gp-navy: #0b1e3d;
-  --gp-navy-2: #132e59;
-  --gp-blue: #1d4ed8;
-  --gp-blue-soft: rgba(29, 78, 216, 0.1);
-  --gp-violet: #2563eb;
-  --gp-violet-soft: rgba(37, 99, 235, 0.12);
-  --gp-cyan: #60a5fa;
-  --gp-emerald: #1e6091;
-  --gp-amber: #64748b;
-  --gp-rose: #c2414b;
+  --gp-navy: #09090b;
+  --gp-navy-2: #18181b;
+  --gp-blue: #ea580c;
+  --gp-blue-soft: rgba(249, 115, 22, 0.11);
+  --gp-violet: #f97316;
+  --gp-violet-soft: rgba(234, 88, 12, 0.12);
+  --gp-cyan: #fb923c;
+  --gp-emerald: #ea580c;
+  --gp-amber: #f59e0b;
+  --gp-rose: #dc2626;
 
-  --gp-bg: #f7f9fc; /* Fairy White canvas */
-  --gp-surface: #ffffff; /* Pure White cards */
-  --gp-surface-alt: #eef2f7; /* Soft Silver surfaces */
-  --gp-border: #d3dce6; /* Crisp Silver borders */
-  --gp-text-primary: #0b1e3d;
-  --gp-text-secondary: #334155;
-  --gp-text-muted: #64748b;
+  --gp-bg: #fafafa;
+  --gp-surface: #ffffff;
+  --gp-surface-alt: #f4f4f5;
+  --gp-border: #e4e4e7;
+  --gp-text-primary: #09090b;
+  --gp-text-secondary: #3f3f46;
+  --gp-text-muted: #71717a;
 
-  --gp-sidebar-bg: linear-gradient(180deg, #081730 0%, #0b1e3d 55%, #102a52 100%);
-  --gp-sidebar-hover: rgba(247, 249, 252, 0.09);
-  --gp-sidebar-active: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+  --gp-sidebar-bg: linear-gradient(180deg, #09090b 0%, #141417 65%, #23140b 100%);
+  --gp-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --gp-sidebar-active: linear-gradient(135deg, #ea580c 0%, #f97316 55%, #fb923c 100%);
 
-  --gp-shadow-sm: 0 2px 8px rgba(11, 30, 61, 0.05);
-  --gp-shadow-md: 0 10px 26px rgba(11, 30, 61, 0.09);
-  --gp-shadow-lg: 0 18px 40px rgba(11, 30, 61, 0.16);
+  --gp-shadow-sm: 0 2px 8px rgba(9, 9, 11, 0.05);
+  --gp-shadow-md: 0 10px 26px rgba(9, 9, 11, 0.09);
+  --gp-shadow-lg: 0 18px 40px rgba(9, 9, 11, 0.18);
   --gp-radius: 16px;
   --gp-radius-sm: 10px;
 
-  --bs-primary: #1d4ed8;
-  --bs-primary-rgb: 29, 78, 216;
-  --bs-link-color: #1d4ed8;
-  --bs-link-hover-color: #132e59;
+  --bs-primary: #ea580c;
+  --bs-primary-rgb: 234, 88, 12;
+  --bs-link-color: #ea580c;
+  --bs-link-hover-color: #c2410c;
 }
 
-/* Override Bootstrap primary utilities with Royal Blue & Navy */
+/* Override Bootstrap primary utilities with Orange & Black */
 .btn-primary {
-  --bs-btn-bg: #1d4ed8;
-  --bs-btn-border-color: #1d4ed8;
-  --bs-btn-hover-bg: #1e40af;
-  --bs-btn-hover-border-color: #1e40af;
-  --bs-btn-active-bg: #132e59;
-  --bs-btn-active-border-color: #132e59;
+  --bs-btn-bg: #ea580c;
+  --bs-btn-border-color: #ea580c;
+  --bs-btn-hover-bg: #c2410c;
+  --bs-btn-hover-border-color: #c2410c;
+  --bs-btn-active-bg: #9a3412;
+  --bs-btn-active-border-color: #9a3412;
 }
 
 .btn-outline-primary {
-  --bs-btn-color: #1d4ed8;
-  --bs-btn-border-color: #1d4ed8;
-  --bs-btn-hover-bg: #1d4ed8;
-  --bs-btn-hover-border-color: #1d4ed8;
-  --bs-btn-active-bg: #1e40af;
-  --bs-btn-active-border-color: #1e40af;
+  --bs-btn-color: #ea580c;
+  --bs-btn-border-color: #ea580c;
+  --bs-btn-hover-bg: #ea580c;
+  --bs-btn-hover-border-color: #ea580c;
+  --bs-btn-active-bg: #c2410c;
+  --bs-btn-active-border-color: #c2410c;
 }
 
 .text-primary {
-  color: #1d4ed8 !important;
+  color: #ea580c !important;
 }
 
 .bg-primary {
-  background-color: #1d4ed8 !important;
+  background-color: #ea580c !important;
 }
 
 .bg-primary-subtle {
-  background-color: rgba(29, 78, 216, 0.12) !important;
-  color: #0b1e3d !important;
+  background-color: rgba(249, 115, 22, 0.14) !important;
+  color: #9a3412 !important;
 }
 
 .border-primary {
-  border-color: #1d4ed8 !important;
+  border-color: #ea580c !important;
 }
 
 .nav-pills .nav-link.active {
-  background-color: #1d4ed8 !important;
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;
 }
 
 .form-check-input:checked {
-  background-color: #1d4ed8 !important;
-  border-color: #1d4ed8 !important;
+  background-color: #ea580c !important;
+  border-color: #ea580c !important;
 }
 
 [data-theme='dark'] {
-  --gp-bg: #071326;
-  --gp-surface: #0d1f3c;
-  --gp-surface-alt: #152b4f;
-  --gp-border: #25406b;
-  --gp-text-primary: #f7f9fc;
-  --gp-text-secondary: #cbd5e1;
-  --gp-text-muted: #94a3b8;
-  --gp-shadow-sm: 0 2px 8px rgba(4, 10, 24, 0.35);
-  --gp-shadow-md: 0 12px 32px rgba(4, 10, 24, 0.48);
+  --gp-bg: #09090b;
+  --gp-surface: #121216;
+  --gp-surface-alt: #1c1c22;
+  --gp-border: #2c2c34;
+  --gp-text-primary: #ffffff;
+  --gp-text-secondary: #d4d4d8;
+  --gp-text-muted: #a1a1aa;
+  --gp-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --gp-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.52);
 }
 
 * {
@@ -184,7 +184,7 @@ body {
   background: var(--gp-sidebar-active);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.38);
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.38);
 }
 
 .gp-sidebar.collapsed .gp-nav-item {
@@ -193,17 +193,17 @@ body {
 }
 
 .gp-signout-btn {
-  background: rgba(203, 213, 225, 0.12);
-  color: #e2e8f0;
-  border: 1px solid rgba(203, 213, 225, 0.28);
+  background: rgba(249, 115, 22, 0.14);
+  color: #fed7aa;
+  border: 1px solid rgba(251, 146, 60, 0.35);
   font-weight: 600;
 }
 
 .gp-signout-btn:hover {
-  background: linear-gradient(135deg, #2563eb 0%, #132e59 100%);
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 55%, #18181b 100%);
   color: #ffffff;
-  border-color: rgba(147, 197, 253, 0.5);
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+  border-color: rgba(251, 146, 60, 0.6);
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.36);
 }
 
 .gp-main {
@@ -235,7 +235,7 @@ body {
 .gp-card-hover:hover {
   transform: translateY(-2px);
   box-shadow: var(--gp-shadow-md);
-  border-color: rgba(29, 78, 216, 0.35);
+  border-color: rgba(249, 115, 22, 0.38);
 }
 
 .gp-kpi-icon {
@@ -249,7 +249,7 @@ body {
 }
 
 .gp-gradient-banner {
-  background: linear-gradient(135deg, #0b1e3d 0%, #132e59 48%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #09090b 0%, #1c1917 44%, #ea580c 85%, #fb923c 100%);
   color: #ffffff;
   border-radius: var(--gp-radius);
   box-shadow: var(--gp-shadow-lg);
@@ -299,13 +299,13 @@ body {
 
 /* Buttons & Badges */
 .btn-gp-primary {
-  background: linear-gradient(135deg, #0b1e3d 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #18181b 0%, #ea580c 55%, #f97316 100%);
   border: none;
   color: #ffffff;
   font-weight: 600;
   border-radius: 10px;
   padding: 0.52rem 1.05rem;
-  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.25);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.28);
   transition: opacity 0.18s ease, transform 0.15s ease;
 }
 
@@ -338,10 +338,10 @@ body {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  border: 2px solid rgba(226, 232, 240, 0.55);
-  background: linear-gradient(135deg, #0b1e3d 0%, #1d4ed8 100%);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: linear-gradient(135deg, #09090b 0%, #ea580c 60%, #fb923c 100%);
   color: #ffffff;
-  box-shadow: 0 12px 28px rgba(11, 30, 61, 0.34);
+  box-shadow: 0 12px 28px rgba(234, 88, 12, 0.36);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -350,7 +350,7 @@ body {
 
 .gp-ai-fab:hover {
   transform: scale(1.06);
-  box-shadow: 0 16px 34px rgba(29, 78, 216, 0.42);
+  box-shadow: 0 16px 34px rgba(249, 115, 22, 0.48);
 }
 
 .gp-ai-drawer {
@@ -365,7 +365,7 @@ body {
   background: var(--gp-surface);
   border: 1px solid var(--gp-border);
   border-radius: 18px;
-  box-shadow: 0 24px 60px rgba(11, 20, 55, 0.28);
+  box-shadow: 0 24px 60px rgba(9, 9, 11, 0.28);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -397,7 +397,7 @@ body {
   .gp-mobile-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(11, 20, 55, 0.55);
+    background: rgba(9, 9, 11, 0.58);
     z-index: 1025;
   }
 }
@@ -420,10 +420,10 @@ body {
 }
 
 .gp-month-pill.active {
-  background: linear-gradient(135deg, #0b1e3d 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #09090b 0%, #ea580c 60%, #f97316 100%);
   color: #ffffff;
   border-color: transparent;
-  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.26);
 }
 
 .gp-tree-btn {
@@ -488,12 +488,12 @@ body {
   animation: gpShimmer 1.4s ease-in-out infinite;
 }
 
-/* Modern Auth / Login Experience — Navy Blue, Blue, White, Silver & Fairy White */
+/* Modern Auth / Login Experience — Orange, White, Black & Gradients */
 .gp-auth-shell {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 12% 18%, rgba(29, 78, 216, 0.1) 0%, transparent 45%),
-    radial-gradient(circle at 88% 82%, rgba(148, 163, 184, 0.2) 0%, transparent 45%),
+    radial-gradient(circle at 12% 18%, rgba(249, 115, 22, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 88% 82%, rgba(9, 9, 11, 0.09) 0%, transparent 45%),
     var(--gp-bg);
   display: flex;
   align-items: center;
@@ -503,8 +503,8 @@ body {
 
 [data-theme='dark'] .gp-auth-shell {
   background:
-    radial-gradient(circle at 12% 18%, rgba(37, 99, 235, 0.2) 0%, transparent 46%),
-    radial-gradient(circle at 88% 82%, rgba(148, 163, 184, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 12% 18%, rgba(249, 115, 22, 0.22) 0%, transparent 46%),
+    radial-gradient(circle at 88% 82%, rgba(251, 146, 60, 0.12) 0%, transparent 46%),
     var(--gp-bg);
 }
 
@@ -515,16 +515,16 @@ body {
   overflow: hidden;
   background: var(--gp-surface);
   border: 1px solid var(--gp-border);
-  box-shadow: 0 24px 60px rgba(11, 30, 61, 0.12);
+  box-shadow: 0 24px 60px rgba(9, 9, 11, 0.12);
 }
 
 [data-theme='dark'] .gp-auth-container {
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
 }
 
 .gp-auth-hero {
   position: relative;
-  background: linear-gradient(155deg, #071429 0%, #0b1e3d 48%, #1d4ed8 100%);
+  background: linear-gradient(155deg, #09090b 0%, #18181b 42%, #c2410c 78%, #f97316 100%);
   overflow: hidden;
 }
 
@@ -532,9 +532,9 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(226, 232, 240, 0.14) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px);
   background-size: 22px 22px;
-  opacity: 0.45;
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -544,15 +544,15 @@ body {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(191, 219, 254, 0.24), transparent 70%);
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.34), transparent 70%);
   bottom: -90px;
   right: -70px;
   pointer-events: none;
 }
 
 .gp-auth-glass-tile {
-  background: rgba(247, 249, 252, 0.08);
-  border: 1px solid rgba(226, 232, 240, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(10px);
   border-radius: 14px;
   padding: 0.85rem 0.95rem;
@@ -561,7 +561,7 @@ body {
 
 .gp-auth-glass-tile:hover {
   transform: translateY(-2px);
-  background: rgba(247, 249, 252, 0.14);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .gp-segmented {
@@ -587,11 +587,11 @@ body {
 .gp-segmented-btn.active {
   background: var(--gp-surface);
   color: var(--gp-blue);
-  box-shadow: 0 2px 8px rgba(11, 30, 61, 0.1);
+  box-shadow: 0 2px 8px rgba(9, 9, 11, 0.1);
 }
 
 [data-theme='dark'] .gp-segmented-btn.active {
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
   color: #ffffff;
 }
 
@@ -610,13 +610,13 @@ body {
 }
 
 .gp-role-card:hover {
-  border-color: rgba(29, 78, 216, 0.45);
+  border-color: rgba(249, 115, 22, 0.5);
 }
 
 .gp-role-card.active {
   border-color: var(--gp-blue);
   background: var(--gp-blue-soft);
-  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.14);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.15);
 }
 
 .gp-role-icon {
@@ -633,7 +633,7 @@ body {
 }
 
 .gp-role-card.active .gp-role-icon {
-  background: linear-gradient(135deg, #0b1e3d 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #09090b 0%, #ea580c 60%, #fb923c 100%);
   color: #ffffff;
   border-color: transparent;
 }
@@ -651,7 +651,7 @@ body {
 .gp-auth-input-wrap:focus-within {
   border-color: var(--gp-blue);
   background: var(--gp-surface);
-  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16);
 }
 
 .gp-auth-input-wrap input {

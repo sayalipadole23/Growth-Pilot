@@ -87,8 +87,8 @@ export default function AdminDashboardPage() {
       sub: `${stats.activeUsers ?? 0} active accounts`,
       to: '/settings',
       icon: Users,
-      bg: 'rgba(29,78,216,0.12)',
-      color: '#1D4ED8',
+      bg: 'rgba(234,88,12,0.12)',
+      color: '#EA580C',
     },
     {
       label: 'Projects',
@@ -96,8 +96,8 @@ export default function AdminDashboardPage() {
       sub: `${stats.activeProjects ?? 0} active · ${stats.completedProjects ?? 0} done · ${stats.pendingProjects ?? 0} pending`,
       to: '/repository',
       icon: FolderOpen,
-      bg: 'rgba(11,30,61,0.1)',
-      color: '#0B1E3D',
+      bg: 'rgba(9,9,11,0.09)',
+      color: '#09090B',
     },
     {
       label: 'Clients',
@@ -105,8 +105,8 @@ export default function AdminDashboardPage() {
       sub: 'Onboarded organizations',
       to: '/clients',
       icon: Briefcase,
-      bg: 'rgba(37,99,235,0.12)',
-      color: '#2563EB',
+      bg: 'rgba(249,115,22,0.13)',
+      color: '#F97316',
     },
     {
       label: 'Uploaded Files',
@@ -114,8 +114,8 @@ export default function AdminDashboardPage() {
       sub: 'Across all workspaces',
       to: '/admin/uploads',
       icon: CloudUpload,
-      bg: 'rgba(100,116,139,0.14)',
-      color: '#475569',
+      bg: 'rgba(63,63,70,0.12)',
+      color: '#3F3F46',
     },
   ];
 
@@ -224,8 +224,8 @@ export default function AdminDashboardPage() {
                     <XAxis dataKey="month" fontSize={12} />
                     <YAxis allowDecimals={false} fontSize={12} />
                     <Tooltip />
-                    <Area type="monotone" dataKey="files" name="Uploaded Files" stroke="#1D4ED8" fill="rgba(29,78,216,0.16)" strokeWidth={2.5} />
-                    <Area type="monotone" dataKey="projects" name="Projects" stroke="#64748B" fill="rgba(148,163,184,0.22)" strokeWidth={2.5} />
+                    <Area type="monotone" dataKey="files" name="Uploaded Files" stroke="#EA580C" fill="rgba(249,115,22,0.18)" strokeWidth={2.5} />
+                    <Area type="monotone" dataKey="projects" name="Projects" stroke="#18181B" fill="rgba(24,24,27,0.12)" strokeWidth={2.5} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}

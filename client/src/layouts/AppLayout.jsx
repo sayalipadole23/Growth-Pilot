@@ -274,7 +274,7 @@ export default function AppLayout() {
                   width: 34,
                   height: 34,
                   fontSize: '0.8rem',
-                  background: 'linear-gradient(135deg,#0B1E3D,#1D4ED8)',
+                  background: 'linear-gradient(135deg,#09090B,#EA580C,#FB923C)',
                 }}
               >
                 {initials}
