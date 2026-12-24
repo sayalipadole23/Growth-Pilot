@@ -26,13 +26,13 @@ export default function BrandLogo({
       >
         <defs>
           <linearGradient id={`${gradId}-bg`} x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#09090B" />
-            <stop offset="52%" stopColor="#18181B" />
-            <stop offset="100%" stopColor="#EA580C" />
+            <stop offset="0%" stopColor="#0D0B0A" />
+            <stop offset="48%" stopColor="#C2410C" />
+            <stop offset="100%" stopColor="#FDBA74" />
           </linearGradient>
           <linearGradient id={`${gradId}-arrow`} x1="12" y1="36" x2="38" y2="10" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F97316" />
-            <stop offset="55%" stopColor="#FDBA74" />
+            <stop offset="0%" stopColor="#FB923C" />
+            <stop offset="52%" stopColor="#FED7AA" />
             <stop offset="100%" stopColor="#FFFFFF" />
           </linearGradient>
         </defs>
@@ -82,7 +82,7 @@ export default function BrandLogo({
               color: lightText ? '#FFFFFF' : 'var(--gp-text-primary)',
             }}
           >
-            GROWTH<span style={{ color: lightText ? '#FB923C' : '#EA580C' }}>PILOT</span>
+            GROWTH<span style={{ color: lightText ? '#FDBA74' : '#D95D16' }}>PILOT</span>
           </span>
           {showTagline && (
             <span
