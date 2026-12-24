@@ -128,8 +128,8 @@ export default function LoginPage() {
                   return (
                     <div key={item.title} className="col-6">
                       <div className="gp-auth-glass-tile h-100">
-                        <div className="d-inline-flex align-items-center justify-content-center rounded-3 mb-2" style={{ width: 32, height: 32, background: 'rgba(212, 180, 117, 0.18)' }}>
-                          <Icon size={16} style={{ color: '#D4B475' }} />
+                        <div className="d-inline-flex align-items-center justify-content-center rounded-3 mb-2" style={{ width: 32, height: 32, background: 'rgba(191, 219, 254, 0.16)', border: '1px solid rgba(226, 232, 240, 0.2)' }}>
+                          <Icon size={16} style={{ color: '#93C5FD' }} />
                         </div>
                         <div className="fw-semibold small">{item.title}</div>
                         <div className="opacity-75" style={{ fontSize: '0.73rem' }}>{item.desc}</div>
@@ -141,7 +141,7 @@ export default function LoginPage() {
             </div>
 
             <div className="position-relative mt-4 pt-3 border-top border-white border-opacity-10 d-flex align-items-center gap-2 small opacity-75" style={{ zIndex: 1 }}>
-              <ShieldCheck size={16} style={{ color: '#D4B475' }} className="flex-shrink-0" />
+              <ShieldCheck size={16} style={{ color: '#93C5FD' }} className="flex-shrink-0" />
               <span>Protected with JWT HTTP-only cookies &amp; Role-Based Access Control</span>
             </div>
           </div>

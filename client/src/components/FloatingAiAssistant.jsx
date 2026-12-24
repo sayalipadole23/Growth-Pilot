@@ -82,7 +82,7 @@ export default function FloatingAiAssistant() {
         <div className="gp-ai-drawer">
           <div
             className="p-3 text-white d-flex align-items-center justify-content-between"
-            style={{ background: 'linear-gradient(135deg,#1C221F 0%,#2C4A3E 58%,#6C3B3E 100%)' }}
+            style={{ background: 'linear-gradient(135deg,#0B1E3D 0%,#132E59 52%,#1D4ED8 100%)' }}
           >
             <div className="d-flex align-items-center gap-2">
               <Bot size={20} />

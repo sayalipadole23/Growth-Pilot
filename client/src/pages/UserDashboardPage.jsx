@@ -42,10 +42,10 @@ export default function UserDashboardPage() {
 
       <div className="row g-3">
         {[
-          { label: 'My Total Projects', val: stats.myTotalProjects ?? 0, icon: FolderOpen, color: '#2563EB', bg: 'rgba(37,99,235,0.12)' },
-          { label: 'Active Projects', val: stats.activeProjects ?? 0, icon: Clock, color: '#7C3AED', bg: 'rgba(124,58,237,0.12)' },
-          { label: 'Completed Projects', val: stats.completedProjects ?? 0, icon: CheckCircle2, color: '#10B981', bg: 'rgba(16,185,129,0.12)' },
-          { label: 'Pending Tasks', val: stats.pendingTasks ?? 0, icon: Bell, color: '#F59E0B', bg: 'rgba(245,158,11,0.12)' },
+          { label: 'My Total Projects', val: stats.myTotalProjects ?? 0, icon: FolderOpen, color: '#1D4ED8', bg: 'rgba(29,78,216,0.12)' },
+          { label: 'Active Projects', val: stats.activeProjects ?? 0, icon: Clock, color: '#0B1E3D', bg: 'rgba(11,30,61,0.1)' },
+          { label: 'Completed Projects', val: stats.completedProjects ?? 0, icon: CheckCircle2, color: '#2563EB', bg: 'rgba(37,99,235,0.12)' },
+          { label: 'Pending Tasks', val: stats.pendingTasks ?? 0, icon: Bell, color: '#475569', bg: 'rgba(100,116,139,0.14)' },
         ].map((c) => {
           const Icon = c.icon;
           return (
@@ -75,8 +75,8 @@ export default function UserDashboardPage() {
                   <XAxis dataKey="month" />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="projects" name="Projects" fill="#2563EB" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="documents" name="Documents" fill="#7C3AED" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="projects" name="Projects" fill="#1D4ED8" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="documents" name="Documents" fill="#64748B" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
